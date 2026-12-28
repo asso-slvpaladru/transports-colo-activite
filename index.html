@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Transports" />
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <title>SLV-JALT-PALADRU • Planning Transports</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --primary-soft: #dbeafe;
+      --retour: #d97706;
+      --retour-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --success: #059669;
+      --success-soft: #d1fae5;
+      --purple: #6d28d9;
+      --purple-soft: #ede9fe;
+      --radius: 14px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+      color: #fff;
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .brand small {
+      display: block;
+      font-weight: 500;
+      font-size: 12px;
+      opacity: 0.85;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .tab-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+      border-color: #fff;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto 48px;
+      padding: 0 16px;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .section-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+
+    .days-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .day-pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .day-pill.active {
+      background: var(--primary-dark);
+      color: #fff;
+      border-color: var(--primary-dark);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .btn-success {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: #a7f3d0;
+    }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .card.conflict { border: 2px solid var(--danger); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-vers { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-retour { background: var(--retour-soft); color: #92400e; }
+    .badge-conflict { background: var(--danger-soft); color: var(--danger); }
+    .badge-stay { background: var(--purple-soft); color: var(--purple); }
+    .badge-veh { background: #f1f5f9; color: #334155; text-transform: none; font-size: 12px; }
+    .badge-act { background: var(--success-soft); color: #065f46; border: 1px dashed #10b981; }
+
+    .trip-times {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .trip-times .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .trip-times .val { font-size: 16px; font-weight: 800; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* Calendar timeline */
+    .cal-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .cal-grid { min-width: 820px; }
+    .cal-header, .cal-row {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+    .cal-header { background: var(--surface-soft); font-weight: 700; font-size: 12px; }
+    .cal-veh-cell {
+      padding: 12px;
+      border-right: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .cal-veh-cell small { font-weight: 500; color: var(--muted); font-size: 11px; }
+    .cal-hours {
+      display: grid;
+      grid-template-columns: repeat(15, 1fr);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .cal-hours div {
+      padding: 10px 4px;
+      text-align: center;
+      border-right: 1px dashed #e2e8f0;
+    }
+    .cal-track {
+      position: relative;
+      height: 68px;
+      background: repeating-linear-gradient(
+        to right,
+        transparent,
+        transparent calc(100% / 15 - 1px),
+        #f1f5f9 calc(100% / 15 - 1px),
+        #f1f5f9 calc(100% / 15)
+      );
+    }
+    .cal-block {
+      position: absolute;
+      top: 10px;
+      height: 48px;
+      border-radius: 8px;
+      padding: 4px 6px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      line-height: 1.15;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .cal-block.vers { background: #2563eb; }
+    .cal-block.retour { background: #d97706; }
+    .cal-block.stay { background: #6d28d9; }
+    .cal-block.conflict { background: #dc2626; box-shadow: 0 0 0 2px #fecaca; }
+
+    .cal-act-row {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      background: #f0fdf4;
+      border-top: 2px solid #86efac;
+    }
+    .cal-act-track { position: relative; min-height: 36px; }
+    .cal-act-bar {
+      position: absolute;
+      height: 24px;
+      border-radius: 6px;
+      background: #d1fae5;
+      border: 1px dashed #10b981;
+      color: #065f46;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+    }
+
+    /* Week columns view */
+    .week-grid-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(155px, 1fr));
+      min-width: 1085px;
+    }
+    .week-col { border-right: 1px solid var(--border); }
+    .week-col:last-child { border-right: none; }
+    .week-col-head {
+      background: #155e75;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .week-col-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 220px;
+      background: #fbfdff;
+    }
+    .week-trip-card {
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 8px;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .week-trip-card:hover { transform: translateY(-1px); }
+    .week-trip-card.retour { background: #fef3c7; border-color: #fde68a; }
+    .week-trip-card.conflict { background: #fee2e2; border-color: #fecaca; }
+    .week-trip-time { font-weight: 800; font-size: 12px; color: #0f4c81; }
+    .week-trip-card.retour .week-trip-time { color: #92400e; }
+    .week-trip-card.conflict .week-trip-time { color: #991b1b; }
+    .week-trip-title { font-weight: 700; font-size: 12px; margin: 2px 0; }
+    .week-trip-meta { font-size: 11px; color: #334155; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-title { margin: 0; font-size: 19px; font-weight: 800; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    input[type="text"], input[type="time"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--primary-soft);
+      border-color: var(--primary);
+    }
+    input[readonly] { background: #f1f5f9; color: #475569; }
+
+    .type-tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .type-tile {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 12px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      background: var(--surface);
+      transition: all 0.15s ease;
+    }
+    .type-tile.active-vers { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .type-tile.active-retour { border-color: var(--retour); background: var(--retour); color: #fff; }
+
+    .act-tiles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 600px) {
+      .act-tiles { grid-template-columns: repeat(2, 1fr); }
+    }
+    .act-tile {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .act-tile strong { font-size: 13px; color: var(--text); }
+    .act-tile small { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .act-tile:hover { border-color: var(--primary); background: var(--surface-soft); }
+    .act-tile.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .act-tile.selected strong { color: var(--primary-dark); }
+    .act-tiles.locked .act-tile {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .act-tiles.locked .act-tile.selected {
+      opacity: 1;
+      background: var(--primary-soft);
+      border-color: var(--primary-dark);
+    }
+
+    .dur-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .dur-pill {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dur-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .summary-blue-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: var(--primary-dark);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .avail-box {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 12px 0;
+    }
+    .avail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .avail-item {
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .avail-item.ok { background: var(--success-soft); color: #065f46; border-color: #a7f3d0; }
+    .avail-item.busy { background: var(--danger-soft); color: #991b1b; border-color: #fecaca; }
+
+    .link-box {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .counter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .counter-row:last-child { border-bottom: none; }
+    .counter-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .counter-ctrl button {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Pastilles Sélection des passagers */
+    .pax-group-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .grp-anim { background: #e0e7ff; color: #3730a3; }
+    .grp-juju { background: #d1fae5; color: #065f46; }
+    .grp-cadors { background: #dbeafe; color: #1e40af; }
+    .grp-tenors { background: #fef3c7; color: #92400e; }
+    .grp-ados { background: #fae8ff; color: #86198f; }
+    .pax-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .pax-chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .pax-chip.selected {
+      background: var(--success-soft);
+      border-color: #10b981;
+      color: #065f46;
+    }
+
+    .stamp-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (max-width: 600px) {
+      .stamp-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stamp-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .stamp-btn.done {
+      background: var(--success-soft);
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+    .stamp-btn strong { display: block; font-size: 12px; color: #1e293b; }
+    .stamp-btn .planned { display: block; font-size: 11px; color: var(--muted); margin: 2px 0 4px; }
+    .stamp-btn span.real { font-size: 15px; font-weight: 800; color: var(--text); }
+    .stamp-btn.done span.real { color: #065f46; }
+
+    .btn-dark {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-alert {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+    .btn-alert:hover { background: #b91c1c; }
+
+    .hidden { display: none !important; }
+    .text-muted { color: var(--muted); }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mb-3 { margin-bottom: 12px; }
+  
+    #auth input{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:16px;margin:4px 0 12px}
+    #auth label{font-weight:700;font-size:13px;color:var(--muted)}
+    #auth .err{color:var(--danger);font-weight:700;min-height:20px;margin-bottom:8px}
+    #auth a{color:var(--primary);cursor:pointer;text-decoration:underline}
+    #toast-g{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;z-index:400;font-weight:600;max-width:90%}
+    .whoami{color:#fff;opacity:.9;font-size:12px;align-self:center;padding:0 6px}
+  </style>
+</head>
+<body>
+  <div id="auth" style="position:fixed;inset:0;z-index:300;background:var(--bg);overflow:auto;padding:24px 16px">
+    <div class="card" style="max-width:420px;margin:30px auto 0">
+      <div style="font-size:20px;font-weight:800">🚐 SLV-JALT-PALADRU</div>
+      <div class="section-sub" style="margin-bottom:16px">Planning Transports &amp; Suivi Conducteurs</div>
+      <div id="auth-login">
+        <label for="a_mail">Adresse e-mail</label><input id="a_mail" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label for="a_mdp">Mot de passe</label><input id="a_mdp" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off">
+        <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" style="width:auto;margin:0" onchange="document.getElementById('a_mdp').type=this.checked?'text':'password'"> Afficher le mot de passe</label>
+        <div class="err" id="a_err">Chargement…</div>
+        <button class="btn btn-primary" style="width:100%" onclick="connexion()">Se connecter</button>
+        <p style="text-align:center;margin-top:14px"><a onclick="authMode(true)">Pas encore de compte ? Demander un accès</a></p>
+      </div>
+      <div id="auth-signup" class="hidden">
+        <label for="s_nom">Prénom</label><input id="s_nom" autocomplete="given-name">
+        <label for="s_mail">Adresse e-mail</label><input id="s_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label for="s_mdp">Mot de passe choisi (8 caractères minimum, visible)</label><input id="s_mdp" type="text" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="err" id="s_err"></div>
+        <button class="btn btn-primary" style="width:100%" onclick="demande()">Envoyer la demande</button>
+        <p style="text-align:center;margin-top:14px"><a onclick="authMode(false)">‹ Retour à la connexion</a></p>
+      </div>
+    </div>
+  </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>🚐</span>
+        <div>
+          SLV-JALT-PALADRU
+          <small>Planning Transports &amp; Suivi Conducteurs</small>
+        </div>
+      </div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="direction" onclick="switchTab('direction')">📅 Planning Direction</button>
+        <button class="tab-btn" data-tab="calendar" onclick="switchTab('calendar')">📊 Calendrier Véhicules</button>
+        <button class="tab-btn" data-tab="driver" onclick="switchTab('driver')">🚐 Interface Conducteur</button>
+        <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ Catalogue &amp; Flotte</button>
+      <span class="whoami" id="whoami"></span><button class="tab-btn" onclick="logout()">⎋ Déconnexion</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ONGLET 1 : PLANNING DIRECTION -->
+    <section id="tab-direction">
+      <div class="section-header">
+        <div>
+          <h1 class="section-title">📅 Planning Direction</h1>
+          <div class="section-sub">Répartition automatique sans doublon • Priorité 1 animateur par minibus</div>
+        </div>
+        <button class="btn btn-primary" onclick="openTripModal()">＋ Nouveau trajet</button>
+      </div>
+      <div id="dir-days" class="days-bar"></div>
+      <div id="dir-list"></div>
+    </section>
+
+    <!-- ONGLET 2 : CALENDRIER VEHICULES -->
+    <section id="tab-calendar" class="hidden">
+      <div class="section-header">
+        <div>
+          <h1 class="section-title">📊 Calendrier Véhicules</h1>
+          <div class="section-sub">Frise horaire 07h00–22h00 ou vue semaine en colonnes</div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <select id="cal-veh-filter" style="width:auto;" onchange="renderCalendar()">
+            <option value="ALL">Tous les véhicules</option>
+          </select>
+          <button id="cal-mode-day" class="btn btn-primary btn-sm" onclick="setCalendarMode('day')">Frise jour</button>
+          <button id="cal-mode-week" class="btn btn-sm" onclick="setCalendarMode('week')">Semaine (colonnes)</button>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <span class="badge badge-vers">Vers activité</span>
+        <span class="badge badge-stay">Reste sur place</span>
+        <span class="badge badge-retour">Retour activité</span>
+        <span class="badge badge-act">Sur activité</span>
+        <span class="badge badge-conflict">Conflit horaire</span>
+      </div>
+
+      <div id="cal-days" class="days-bar"></div>
+      <div id="cal-container"></div>
+    </section>
+
+    <!-- ONGLET 3 : INTERFACE CONDUCTEUR -->
+    <section id="tab-driver" class="hidden">
+      <div class="section-header">
+        <div>
+          <h1 class="section-title">🚐 Interface Conducteur</h1>
+          <div class="section-sub">Horodatage réel, pointage des passagers et alertes retard</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label for="driver-veh-select">Conducteur</label>
+            <select id="driver-veh-select" onchange="renderDriver()"></select>
+          </div>
+          <div>
+            <label for="driver-day-select">Jour</label>
+            <select id="driver-day-select" onchange="setDay(this.value, 'renderDriver')"></select>
+          </div>
+        </div>
+      </div>
+      <div id="driver-toast" class="hidden" style="background:var(--success-soft); color:#065f46; font-weight:700; font-size:13px; padding:10px 14px; border-radius:10px; margin-bottom:12px;"></div>
+      <div id="driver-list"></div>
+    </section>
+
+    <!-- ONGLET 4 : CATALOGUE & FLOTTE -->
+    <section id="tab-settings" class="hidden">
+      <div class="section-header">
+        <div>
+          <h1 class="section-title">⚙️ Catalogue &amp; Flotte</h1>
+          <div class="section-sub">Gestion des véhicules, des activités et sauvegarde locale</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0;">Flotte de véhicules</h3>
+          <div id="fleet-list"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Catalogue des activités</h3>
+          <div id="catalog-list"></div>
+          <div class="mt-3" style="display:flex; gap:8px;">
+            <input type="text" id="new-act-name" placeholder="Nom de l'activité" />
+            <input type="text" id="new-act-loc" placeholder="Lieu" />
+            <input type="number" id="new-act-dur" placeholder="Min" style="width:80px;" value="20" min="5" />
+            <button class="btn btn-primary" onclick="addCatalogActivity()">Ajouter</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="accounts-card"></div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Sauvegarde &amp; Données</h3>
+        <div class="section-sub mb-3">Exportez ou réintégrez vos tableaux au format <strong>.csv</strong> (ouvrable directement dans Excel / LibreOffice Calc).</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <button class="btn btn-success" onclick="exportCsv('fleet')">📊 Télécharger Flotte (.csv)</button>
+          <button class="btn" onclick="triggerImport('import-fleet-csv')">⬆️ Importer Flotte (.csv)</button>
+          <input type="file" id="import-fleet-csv" accept=".csv,.txt" class="hidden" onchange="importCsv('fleet', event)" />
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <button class="btn btn-success" onclick="exportCsv('catalog')">📊 Télécharger Catalogue (.csv)</button>
+          <button class="btn" onclick="triggerImport('import-catalog-csv')">⬆️ Importer Catalogue (.csv)</button>
+          <input type="file" id="import-catalog-csv" accept=".csv,.txt" class="hidden" onchange="importCsv('catalog', event)" />
+        </div>
+        <div id="csv-feedback" class="hidden" style="font-size:13px; font-weight:700; padding:8px 12px; border-radius:8px; margin-bottom:10px;"></div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <button class="btn" onclick="exportData()">⬇️ Exporter sauvegarde complète (.json)</button>
+          
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL TRAJET -->
+  <div id="trip-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Nouveau trajet</h2>
+        <button class="btn btn-sm" onclick="closeTripModal()">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-trip-id" />
+
+      <div class="mb-3">
+        <label>1. Type de trajet</label>
+        <div class="type-tiles" style="margin-bottom:0;">
+          <div id="tile-vers" class="type-tile active-vers" onclick="setTripType('vers')">↗️ Vers activité</div>
+          <div id="tile-retour" class="type-tile" onclick="setTripType('retour')">↙️ Retour activité</div>
+        </div>
+      </div>
+
+      <!-- Liaison Aller -> Retour (remonte tout en haut dès que Retour est actif) -->
+      <div id="link-return-box" class="link-box hidden">
+        <label for="link-aller-select">Ce retour correspond-il à un voyage aller ?</label>
+        <select id="link-aller-select" onchange="applyLinkedAller()">
+          <option value="">-- Sélectionner un voyage aller --</option>
+        </select>
+        <div class="section-sub mt-2">En sélectionnant un aller non validé, les champs et les tuiles sont remplis et verrouillés automatiquement.</div>
+      </div>
+
+      <div class="mb-3">
+        <label>2. Choix de l'activité</label>
+        <div id="act-tiles" class="act-tiles"></div>
+        <input type="text" id="trip-activity" placeholder="Ou saisir un nom libre..." oninput="updateFormPreview()" />
+      </div>
+
+      <div class="mb-3">
+        <label for="trip-location">3. Lieu</label>
+        <input type="text" id="trip-location" placeholder="Ex : Écurie du Pin, Base nautique..." />
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div>
+          <label for="trip-day">4. Jour</label>
+          <select id="trip-day" onchange="onDayOrTimeChange()"></select>
+        </div>
+        <div>
+          <label id="lbl-time" for="trip-time">Heure d'arrivée sur site</label>
+          <input type="time" id="trip-time" value="09:00" oninput="onDayOrTimeChange()" />
+        </div>
+      </div>
+
+      <div id="planned-return-wrap" class="mb-3" style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:10px 12px;">
+        <label for="trip-planned-return">Heure prévue du retour (optionnel — facilite la saisie du retour)</label>
+        <input type="time" id="trip-planned-return" value="12:00" oninput="onDayOrTimeChange()" />
+      </div>
+
+      <div class="mb-3">
+        <label for="trip-duration">Durée du trajet (aller simple)</label>
+        <div class="dur-pills">
+          <button type="button" class="dur-pill" data-dur="15" onclick="setDurationQuick(15)">15 min</button>
+          <button type="button" class="dur-pill active" data-dur="20" onclick="setDurationQuick(20)">20 min</button>
+          <button type="button" class="dur-pill" data-dur="25" onclick="setDurationQuick(25)">25 min</button>
+          <button type="button" class="dur-pill" data-dur="30" onclick="setDurationQuick(30)">30 min</button>
+          <input type="number" id="trip-duration" value="20" min="5" max="180" style="width:82px;" oninput="onDurationInput()" />
+        </div>
+      </div>
+
+      <div class="grid-2 mb-2">
+        <div>
+          <label for="trip-anim">5. Nombre d'animateurs</label>
+          <input type="number" id="trip-anim" value="1" min="0" max="20" oninput="updateFormPreview()" />
+        </div>
+        <div>
+          <label for="trip-kids">Nombre d'enfants</label>
+          <input type="number" id="trip-kids" value="7" min="0" max="50" oninput="updateFormPreview()" />
+        </div>
+      </div>
+
+      <div id="summary-pax-bar" class="summary-blue-bar"></div>
+
+      <!-- Prénoms conducteurs VL si nécessaires -->
+      <div id="vl-drivers-box" class="grid-2 mb-3 hidden">
+        <div id="vl1-wrap" class="hidden">
+          <label for="driver-vl1">Prénom conducteur VL 1</label>
+          <input type="text" id="driver-vl1" placeholder="Ex : Lucas" />
+        </div>
+        <div id="vl2-wrap" class="hidden">
+          <label for="driver-vl2">Prénom conducteur VL 2</label>
+          <input type="text" id="driver-vl2" placeholder="Ex : Emma" />
+        </div>
+      </div>
+
+      <div id="stay-wrap" class="mb-3">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;">
+          <input type="checkbox" id="trip-stay" style="width:auto;" onchange="onDayOrTimeChange()" />
+          <span>Le véhicule reste sur place pendant l'activité</span>
+        </label>
+      </div>
+
+      <!-- Résumé & Disponibilité en temps réel (visuel Créneau estimé conservé) -->
+      <div id="availability-box" class="avail-box"></div>
+
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button class="btn" onclick="closeTripModal()">Annuler</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="saveTrip()">✅ Valider et enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL POINTAGE PASSAGERS -->
+  <div id="pax-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h2 class="modal-title">👥 Pointer les passagers</h2>
+        <button class="btn btn-sm" onclick="closePaxModal()">✕</button>
+      </div>
+      <input type="hidden" id="pax-trip-id" />
+      <div id="pax-counters"></div>
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button class="btn" onclick="closePaxModal()">Annuler</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="savePaxModal()">✅ Valider le pointage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SÉLECTION DES PASSAGERS (Départ centre) -->
+  <div id="pax-select-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Sélection des passagers</h2>
+          <div id="pax-select-sub" class="section-sub"></div>
+        </div>
+        <button class="btn btn-sm" onclick="closePaxSelectModal()">✕</button>
+      </div>
+      <input type="hidden" id="pax-select-trip-id" />
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <input type="text" id="quick-pax-name" placeholder="Ajout rapide (prénom)..." style="flex:1;" />
+        <select id="quick-pax-group" style="width:auto;">
+          <option value="anim">Animateurs</option>
+          <option value="juju">Juju</option>
+          <option value="cadors">Cadors</option>
+          <option value="tenors">Ténors</option>
+          <option value="ados">Ados</option>
+        </select>
+        <button type="button" class="btn btn-primary" onclick="addQuickPassenger()">+</button>
+      </div>
+      <div id="pax-select-groups"></div>
+      <button class="btn" style="width:100%; background:#059669; color:#fff; border-color:#059669; padding:12px; font-size:15px; margin-top:8px;" onclick="closePaxSelectModal()">Terminer</button>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+    const STORAGE_KEY = 'slv_jalt_paladru_v1';
+
+    const DEFAULT_STATE = {
+      fleet: [
+        { id: 'mb1', name: 'Minibus 1', defaultDriver: 'Mathieu', capacity: 8 },
+        { id: 'mb2', name: 'Minibus 2', defaultDriver: 'Gérard', capacity: 8 },
+        { id: 'vl1', name: 'VL 1', defaultDriver: 'Conducteur VL 1', capacity: 4 },
+        { id: 'vl2', name: 'VL 2', defaultDriver: 'Conducteur VL 2', capacity: 4 }
+      ],
+      catalog: [
+        { name: 'Équitation', location: 'Centre équestre', duration: 20 },
+        { name: 'Tir à l\'arc', location: 'Plaine des sports', duration: 25 },
+        { name: 'Activité nautique', location: 'Base nautique Paladru', duration: 20 },
+        { name: 'Accrobranche', location: 'Forêt aventure', duration: 30 },
+        { name: 'Courses', location: 'Supermarché', duration: 15 }
+      ],
+      roster: {
+        anim: ['Sophie', 'Lucas'],
+        juju: ['Paul', 'Louise', 'Louise R'],
+        cadors: ['Louise'],
+        tenors: ['Hugo'],
+        ados: ['Martine']
+      },
+      trips: [
+        {
+          id: 't1', groupKey: 'grp_demo_1', tripType: 'vers',
+          activityName: 'Équitation', location: 'Centre équestre',
+          day: 'Lundi', time: '09:05', duration: 20,
+          plannedReturnTime: '11:45', stayOnSite: false,
+          vehicleId: 'mb1', driver: 'Mathieu',
+          animCount: 1, kidsCount: 7, returnPaxCount: 0,
+          stamps: {}, paxCheck: { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 }
+        },
+        {
+          id: 't2', groupKey: 'grp_demo_1', tripType: 'vers',
+          activityName: 'Équitation', location: 'Centre équestre',
+          day: 'Lundi', time: '09:05', duration: 20,
+          plannedReturnTime: '11:45', stayOnSite: false,
+          vehicleId: 'mb2', driver: 'Gérard',
+          animCount: 0, kidsCount: 7, returnPaxCount: 0,
+          stamps: {}, paxCheck: { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 }
+        }
+      ]
+    };
+
+    let state = { fleet: [], catalog: [], roster: { anim: [], juju: [], cadors: [], tenors: [], ados: [] }, trips: [] };
+    let selectedDay = 'Lundi';
+    let calendarMode = 'day';
+    let currentTripType = 'vers';
+
+    function toInt(val) {
+      const n = parseInt(val, 10);
+      return isNaN(n) || n < 0 ? 0 : n;
+    }
+
+    function timeToMin(hhmm) {
+      if (!hhmm || typeof hhmm !== 'string' || !hhmm.includes(':')) return 0;
+      const [h, m] = hhmm.split(':').map(x => parseInt(x, 10) || 0);
+      return h * 60 + m;
+    }
+
+    function minToTime(total) {
+      const m = ((Math.round(total) % 1440) + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.fleet) && Array.isArray(parsed.trips)) return parsed;
+        }
+      } catch (e) { console.warn(e); }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      clearTimeout(timer); timer = setTimeout(push, 250);
+    }
+
+    function getVehicle(id) {
+      return state.fleet.find(v => v.id === id) || state.fleet[0];
+    }
+
+    function calcTripSchedule(trip) {
+      const dur = Math.max(5, toInt(trip.duration) || 20);
+      const tMin = timeToMin(trip.time || '09:00');
+      if (trip.tripType === 'vers') {
+        const departCenter = tMin - dur;
+        const arriveSite = tMin;
+        let departActivity = arriveSite;
+        let returnCenter = arriveSite + dur;
+        if (trip.stayOnSite && trip.plannedReturnTime) {
+          const retMin = timeToMin(trip.plannedReturnTime);
+          if (retMin > arriveSite) {
+            departActivity = retMin;
+            returnCenter = retMin + dur;
+          }
+        }
+        return {
+          startMin: departCenter,
+          endMin: returnCenter,
+          departCenter: minToTime(departCenter),
+          arriveSite: minToTime(arriveSite),
+          departActivity: minToTime(departActivity),
+          returnCenter: minToTime(returnCenter)
+        };
+      } else {
+        const departCenter = tMin - dur;
+        const arriveSite = tMin;
+        const returnCenter = tMin + dur;
+        return {
+          startMin: departCenter,
+          endMin: returnCenter,
+          departCenter: minToTime(departCenter),
+          arriveSite: minToTime(arriveSite),
+          departActivity: minToTime(arriveSite),
+          returnCenter: minToTime(returnCenter)
+        };
+      }
+    }
+
+    function detectConflicts(day, excludeIds = []) {
+      const conflicts = new Set();
+      const trips = state.trips.filter(t => t.day === day && !excludeIds.includes(t.id));
+      for (let i = 0; i < trips.length; i++) {
+        for (let j = i + 1; j < trips.length; j++) {
+          const a = trips[i], b = trips[j];
+          if (a.vehicleId !== b.vehicleId) continue;
+          const sa = calcTripSchedule(a), sb = calcTripSchedule(b);
+          if (sa.startMin < sb.endMin && sb.startMin < sa.endMin) {
+            conflicts.add(a.id);
+            conflicts.add(b.id);
+          }
+        }
+      }
+      return conflicts;
+    }
+
+    function getRequiredVehicleIds(totalPax) {
+      const chosen = [];
+      let rem = totalPax;
+      for (const v of state.fleet) {
+        if (rem <= 0) break;
+        chosen.push(v.id);
+        rem -= toInt(v.capacity);
+      }
+      if (!chosen.length && state.fleet.length) chosen.push(state.fleet[0].id);
+      return chosen;
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      ['direction', 'calendar', 'driver', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      renderAll();
+    }
+
+    function setDay(day, callbackName) {
+      selectedDay = day;
+      if (callbackName && typeof window[callbackName] === 'function') window[callbackName]();
+      else renderAll();
+    }
+
+    function renderDaysBar(containerId, cbName) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = DAYS.map(d =>
+        `<button class="day-pill ${d === selectedDay ? 'active' : ''}" onclick="setDay('${d}', '${cbName}')">${d}</button>`
+      ).join('');
+    }
+
+    function renderDirection() {
+      renderDaysBar('dir-days', 'renderDirection');
+      const dayTrips = state.trips
+        .filter(t => t.day === selectedDay)
+        .sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
+      const conflicts = detectConflicts(selectedDay);
+      const container = document.getElementById('dir-list');
+
+      if (!dayTrips.length) {
+        container.innerHTML = `<div class="card text-muted" style="text-align:center;">Aucun trajet planifié pour <strong>${selectedDay}</strong>.</div>`;
+        return;
+      }
+
+      container.innerHTML = dayTrips.map(t => {
+        const s = calcTripSchedule(t);
+        const v = getVehicle(t.vehicleId);
+        const isVers = t.tripType === 'vers';
+        const isConf = conflicts.has(t.id);
+        const anim = toInt(t.animCount);
+        const kids = toInt(t.kidsCount);
+        const total = isVers ? anim + kids : toInt(t.returnPaxCount || (anim + kids));
+
+        return `
+          <div class="card ${isConf ? 'conflict' : ''}">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <span class="badge ${isVers ? 'badge-vers' : 'badge-retour'}">${isVers ? 'Vers activité' : 'Retour activité'}</span>
+                <span class="badge badge-veh">${v.name} • ${t.driver}</span>
+                ${isVers && t.stayOnSite ? `<span class="badge badge-stay">Sur place</span>` : ''}
+                ${isConf ? `<span class="badge badge-conflict">Conflit</span>` : ''}
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-sm" onclick="openTripModal('${t.id}')">✏️</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteTrip('${t.id}')">🗑️</button>
+              </div>
+            </div>
+            <h3 style="margin:10px 0 2px;">${t.activityName}</h3>
+            <div class="section-sub">📍 ${t.location || 'Lieu non précisé'} • ${toInt(t.duration)} min / trajet</div>
+            <div class="trip-times">
+              <div><div class="lbl">Départ centre</div><div class="val">${s.departCenter}</div></div>
+              <div><div class="lbl">${isVers ? 'Sur place (dépose)' : 'Sur place (embarq.)'}</div><div class="val" style="color:var(--primary);">${s.arriveSite}</div></div>
+              <div><div class="lbl">Retour centre</div><div class="val" style="color:var(--success);">${s.returnCenter}</div></div>
+            </div>
+            <div style="font-size:13px; color:#334155;">
+              ${isVers
+                ? `Passagers prévus : <strong>${anim} anim.</strong> + <strong>${kids} enf.</strong> (${total} passagers)`
+                : `Aller à vide du centre → retour avec <strong>${total} passagers</strong> embarqués.`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setCalendarMode(mode) {
+      calendarMode = mode;
+      document.getElementById('cal-mode-day').classList.toggle('btn-primary', mode === 'day');
+      document.getElementById('cal-mode-week').classList.toggle('btn-primary', mode === 'week');
+      document.getElementById('cal-days').classList.toggle('hidden', mode === 'week');
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const vehFilterEl = document.getElementById('cal-veh-filter');
+      if (vehFilterEl) {
+        const prevVeh = vehFilterEl.value || 'ALL';
+        vehFilterEl.innerHTML = `<option value="ALL">Tous les véhicules</option>` +
+          state.fleet.map(v => `<option value="${v.id}" ${v.id === prevVeh ? 'selected' : ''}>${v.name} (${v.defaultDriver})</option>`).join('');
+      }
+      const selectedVehId = vehFilterEl ? vehFilterEl.value : 'ALL';
+
+      if (calendarMode === 'week') {
+        const colsHtml = DAYS.map(day => {
+          const dayTrips = state.trips
+            .filter(t => t.day === day && (selectedVehId === 'ALL' || t.vehicleId === selectedVehId))
+            .sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
+          const conflicts = detectConflicts(day);
+
+          const cardsHtml = dayTrips.length ? dayTrips.map(t => {
+            const s = calcTripSchedule(t);
+            const v = getVehicle(t.vehicleId);
+            const isVers = t.tripType === 'vers';
+            const isConf = conflicts.has(t.id);
+            const cls = isConf ? 'conflict' : (isVers ? '' : 'retour');
+            const paxTxt = isVers
+              ? `${toInt(t.kidsCount)} enf. + ${toInt(t.animCount)} anim.`
+              : `Retour • ${toInt(t.returnPaxCount)} pass.`;
+            const stayTxt = isVers && t.stayOnSite ? `<div class="week-trip-meta" style="color:#5b21b6; font-weight:700;">Reste sur place → ${s.departActivity}</div>` : '';
+            return `
+              <div class="week-trip-card ${cls}" onclick="openTripModal('${t.id}')">
+                <div class="week-trip-time">${s.departCenter} → ${s.returnCenter}</div>
+                <div class="week-trip-title">${t.activityName}${!isVers ? ', retour' : ''}</div>
+                ${stayTxt}
+                <div class="week-trip-meta">${paxTxt}</div>
+                <div class="week-trip-meta" style="font-weight:700;">${v.name} • ${t.driver}</div>
+              </div>
+            `;
+          }).join('') : `<div style="font-size:12px; color:var(--muted); text-align:center; padding:12px 0;">Rien</div>`;
+
+          return `
+            <div class="week-col">
+              <div class="week-col-head">${day}</div>
+              <div class="week-col-body">${cardsHtml}</div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('cal-container').innerHTML = `
+          <div class="week-grid-wrap">
+            <div class="week-grid">${colsHtml}</div>
+          </div>
+        `;
+        return;
+      }
+
+      renderDaysBar('cal-days', 'renderCalendar');
+      const dayTrips = state.trips.filter(t => t.day === selectedDay);
+      const conflicts = detectConflicts(selectedDay);
+      const startHour = 7, endHour = 22;
+      const totalMin = (endHour - startHour) * 60;
+
+      const hoursHtml = Array.from({ length: endHour - startHour }, (_, i) =>
+        `<div>${String(startHour + i).padStart(2, '0')}h</div>`
+      ).join('');
+
+      const fleetToShow = selectedVehId === 'ALL' ? state.fleet : state.fleet.filter(v => v.id === selectedVehId);
+      const rowsHtml = fleetToShow.map(v => {
+        const vTrips = dayTrips.filter(t => t.vehicleId === v.id);
+        const blocks = vTrips.map(t => {
+          const s = calcTripSchedule(t);
+          const left = Math.max(0, ((s.startMin - startHour * 60) / totalMin) * 100);
+          const width = Math.max(3, ((s.endMin - s.startMin) / totalMin) * 100);
+          const isConf = conflicts.has(t.id);
+          const cls = isConf ? 'conflict' : (t.tripType === 'vers' ? (t.stayOnSite ? 'stay' : 'vers') : 'retour');
+          const label = t.activityName.slice(0, 10);
+          return `<div class="cal-block ${cls}" style="left:${left}%; width:${width}%;" title="${t.activityName} (${s.departCenter}–${s.returnCenter})" onclick="openTripModal('${t.id}')">
+            <span>${label}</span>
+            <span>${s.departCenter}</span>
+          </div>`;
+        }).join('');
+        return `
+          <div class="cal-row">
+            <div class="cal-veh-cell">${v.name}<small>${v.defaultDriver}</small></div>
+            <div class="cal-track">${blocks}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Frise séparée "Sur activité" avec empilement automatique
+      const actGroups = [];
+      const seenGroup = new Set();
+      dayTrips.filter(t => t.tripType === 'vers').forEach(t => {
+        const key = t.groupKey || t.id;
+        if (seenGroup.has(key)) return;
+        seenGroup.add(key);
+        const s = calcTripSchedule(t);
+        const linkedRet = dayTrips.find(r => r.tripType === 'retour' && r.linkedAllerKey === key);
+        const endStr = linkedRet ? linkedRet.time : t.plannedReturnTime;
+        if (!endStr) return;
+        const startM = timeToMin(t.time);
+        const endM = timeToMin(endStr);
+        if (endM <= startM) return;
+        actGroups.push({ name: t.activityName, startM, endM });
+      });
+      actGroups.sort((a, b) => a.startM - b.startM);
+      const lanes = [];
+      actGroups.forEach(a => {
+        let laneIdx = lanes.findIndex(end => a.startM >= end);
+        if (laneIdx === -1) { laneIdx = lanes.length; lanes.push(a.endM); }
+        else { lanes[laneIdx] = a.endM; }
+        a.lane = laneIdx;
+      });
+      const actHeight = Math.max(36, lanes.length * 28 + 10);
+      const actBarsHtml = actGroups.map(a => {
+        const left = Math.max(0, ((a.startM - startHour * 60) / totalMin) * 100);
+        const width = Math.max(2, ((a.endM - a.startM) / totalMin) * 100);
+        return `<div class="cal-act-bar" style="left:${left}%; width:${width}%; top:${6 + a.lane * 28}px;" title="${a.name} (${minToTime(a.startM)}–${minToTime(a.endM)})">${a.name} (${minToTime(a.startM)}–${minToTime(a.endM)})</div>`;
+      }).join('');
+
+      document.getElementById('cal-container').innerHTML = `
+        <div class="cal-wrap">
+          <div class="cal-grid">
+            <div class="cal-header">
+              <div class="cal-veh-cell">Véhicule</div>
+              <div class="cal-hours">${hoursHtml}</div>
+            </div>
+            ${rowsHtml}
+            <div class="cal-act-row">
+              <div class="cal-veh-cell" style="color:#065f46;">Sur activité<small>Enfants présents</small></div>
+              <div class="cal-act-track" style="height:${actHeight}px;">${actBarsHtml}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDriver() {
+      const sel = document.getElementById('driver-veh-select');
+      const prev = sel.value || state.fleet[0].id;
+      sel.innerHTML = state.fleet.map(v => `<option value="${v.id}" ${v.id === prev ? 'selected' : ''}>${v.defaultDriver} (${v.name})</option>`).join('');
+      const vehId = sel.value;
+
+      const daySel = document.getElementById('driver-day-select');
+      if (daySel) {
+        daySel.innerHTML = DAYS.map(d => `<option value="${d}" ${d === selectedDay ? 'selected' : ''}>${d}</option>`).join('');
+      }
+
+      const trips = state.trips
+        .filter(t => t.day === selectedDay && t.vehicleId === vehId)
+        .sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
+
+      const list = document.getElementById('driver-list');
+      if (!trips.length) {
+        list.innerHTML = `<div class="card text-muted" style="text-align:center;">Aucune course pour ce conducteur le <strong>${selectedDay}</strong>.</div>`;
+        return;
+      }
+
+      list.innerHTML = trips.map(t => {
+        const s = calcTripSchedule(t);
+        const v = getVehicle(t.vehicleId);
+        const isVers = t.tripType === 'vers';
+        const stamps = t.stamps || {};
+        const step3Label = (isVers && t.stayOnSite) ? 'Fin attente' : 'Départ site';
+        const step3Planned = (isVers && t.stayOnSite) ? s.departActivity : s.arriveSite;
+        const pc = t.paxCheck || { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
+        const totalChecked = toInt(pc.anim) + toInt(pc.juju) + toInt(pc.cadors) + toInt(pc.tenors) + toInt(pc.ados);
+        const details = [];
+        if (toInt(pc.anim)) details.push(`${pc.anim} anim.`);
+        if (toInt(pc.juju)) details.push(`${pc.juju} juju`);
+        if (toInt(pc.cadors)) details.push(`${pc.cadors} cadors`);
+        if (toInt(pc.tenors)) details.push(`${pc.tenors} ténors`);
+        if (toInt(pc.ados)) details.push(`${pc.ados} ados`);
+        const paxSummary = details.length ? details.join(', ') : 'Aucun pointé';
+
+        return `
+          <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <span class="badge ${isVers ? 'badge-vers' : 'badge-retour'}">${isVers ? 'Vers activité' : 'Retour activité'}</span>
+                <span class="badge badge-veh">${v.name} • ${t.driver}</span>
+                ${isVers && t.stayOnSite ? `<span class="badge badge-stay">Sur place</span>` : ''}
+              </div>
+              <div style="font-size:13px; font-weight:800; color:#475569;">${s.departCenter} → ${s.returnCenter}</div>
+            </div>
+            <h3 style="margin:10px 0 2px;">${t.activityName}</h3>
+            <div class="section-sub">📍 ${t.location || 'Lieu non précisé'}</div>
+            <div class="stamp-grid">
+              <button class="stamp-btn ${stamps.depCenter ? 'done' : ''}" onclick="stampTrip('${t.id}', 'depCenter')">
+                <strong>Départ centre</strong>
+                <span class="planned">Prévu : ${s.departCenter}</span>
+                <span class="real">${stamps.depCenter || '—:—'}</span>
+              </button>
+              <button class="stamp-btn ${stamps.arrSite ? 'done' : ''}" onclick="stampTrip('${t.id}', 'arrSite')">
+                <strong>Arrivée site</strong>
+                <span class="planned">Prévu : ${s.arriveSite}</span>
+                <span class="real">${stamps.arrSite || '—:—'}</span>
+              </button>
+              <button class="stamp-btn ${stamps.depSite ? 'done' : ''}" onclick="stampTrip('${t.id}', 'depSite')">
+                <strong>${step3Label}</strong>
+                <span class="planned">Prévu : ${step3Planned}</span>
+                <span class="real">${stamps.depSite || '—:—'}</span>
+              </button>
+              <button class="stamp-btn ${stamps.arrCenter ? 'done' : ''}" onclick="stampTrip('${t.id}', 'arrCenter')">
+                <strong>Retour centre</strong>
+                <span class="planned">Prévu : ${s.returnCenter}</span>
+                <span class="real">${stamps.arrCenter || '—:—'}</span>
+              </button>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:12px;">
+              <div style="font-size:13px; color:#334155;">
+                <strong>Passagers (${totalChecked}) :</strong> ${paxSummary}
+              </div>
+              <button class="btn btn-sm" onclick="openPaxModal('${t.id}')">👥 Pointer les passagers</button>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+              <button class="btn btn-dark btn-sm" onclick="copyDriverSms('${t.id}')">📋 Copier SMS</button>
+              <button class="btn btn-alert btn-sm" onclick="alertDelay('${t.id}')">⚠️ Alerte retard</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showDriverToast(msg) {
+      const el = document.getElementById('driver-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function copyDriverSms(tripId) {
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      const s = calcTripSchedule(t);
+      const v = getVehicle(t.vehicleId);
+      const msg = `${v.name} (${t.driver}) - ${t.activityName} (${t.day}) : départ prévu ${s.departCenter}, retour centre ${s.returnCenter}.`;
+      const ta = document.createElement('textarea');
+      ta.value = msg;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showDriverToast('SMS copié dans le presse-papiers !');
+    }
+
+    let tempPax = { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
+    const PAX_GROUPS = [
+      { key: 'anim', label: 'Animateurs' },
+      { key: 'juju', label: 'Juju' },
+      { key: 'cadors', label: 'Cadors' },
+      { key: 'tenors', label: 'Ténors' },
+      { key: 'ados', label: 'Ados' }
+    ];
+
+    function ensureRoster() {
+      if (!state.roster) {
+        state.roster = JSON.parse(JSON.stringify(DEFAULT_STATE.roster));
+      }
+    }
+
+    function openPaxSelectModal(tripId) {
+      ensureRoster();
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      document.getElementById('pax-select-trip-id').value = tripId;
+      document.getElementById('pax-select-sub').textContent = `${t.activityName} • ${t.driver}`;
+      if (!Array.isArray(t.selectedPax)) t.selectedPax = [];
+      renderPaxSelectGroups(t);
+      document.getElementById('pax-select-modal').classList.add('open');
+    }
+
+    function closePaxSelectModal() {
+      document.getElementById('pax-select-modal').classList.remove('open');
+      renderDriver();
+    }
+
+    function renderPaxSelectGroups(trip) {
+      const selectedSet = new Set(trip.selectedPax || []);
+      document.getElementById('pax-select-groups').innerHTML = PAX_GROUPS.map(g => {
+        const names = state.roster[g.key] || [];
+        const chips = names.map(name => {
+          const token = `${g.key}:${name}`;
+          const isSel = selectedSet.has(token);
+          const safeToken = token.replace(/'/g, "\\'");
+          return `<button type="button" class="pax-chip ${isSel ? 'selected' : ''}" onclick="togglePaxChip('${safeToken}')">${isSel ? '✓' : '◦'} ${name}</button>`;
+        }).join('');
+        return `
+          <div>
+            <span class="pax-group-badge grp-${g.key}">${g.label}</span>
+            <div class="pax-chips">${chips || '<small class="text-muted">Aucun prénom</small>'}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function togglePaxChip(token) {
+      const tripId = document.getElementById('pax-select-trip-id').value;
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      if (!Array.isArray(t.selectedPax)) t.selectedPax = [];
+      const idx = t.selectedPax.indexOf(token);
+      if (idx === -1) t.selectedPax.push(token);
+      else t.selectedPax.splice(idx, 1);
+
+      // Synchronise les compteurs de pointage avec la sélection
+      const counts = { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
+      t.selectedPax.forEach(item => {
+        const grp = item.split(':')[0];
+        if (counts[grp] !== undefined) counts[grp] += 1;
+      });
+      t.paxCheck = counts;
+      saveState();
+      renderPaxSelectGroups(t);
+    }
+
+    function addQuickPassenger() {
+      ensureRoster();
+      const nameInput = document.getElementById('quick-pax-name');
+      const name = nameInput.value.trim();
+      const grp = document.getElementById('quick-pax-group').value;
+      if (!name) return;
+      if (!state.roster[grp]) state.roster[grp] = [];
+      if (!state.roster[grp].includes(name)) state.roster[grp].push(name);
+      nameInput.value = '';
+      saveState();
+      const tripId = document.getElementById('pax-select-trip-id').value;
+      const t = state.trips.find(x => x.id === tripId);
+      if (t) renderPaxSelectGroups(t);
+    }
+
+    function openPaxModal(tripId) {
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      document.getElementById('pax-trip-id').value = tripId;
+      tempPax = { ...(t.paxCheck || { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 }) };
+      renderPaxCounters();
+      document.getElementById('pax-modal').classList.add('open');
+    }
+
+    function closePaxModal() {
+      document.getElementById('pax-modal').classList.remove('open');
+    }
+
+    function renderPaxCounters() {
+      document.getElementById('pax-counters').innerHTML = PAX_GROUPS.map(g => `
+        <div class="counter-row">
+          <strong>${g.label}</strong>
+          <div class="counter-ctrl">
+            <button type="button" onclick="chgPax('${g.key}', -1)">−</button>
+            <strong style="min-width:24px; text-align:center;">${toInt(tempPax[g.key])}</strong>
+            <button type="button" onclick="chgPax('${g.key}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function chgPax(key, delta) {
+      tempPax[key] = Math.max(0, toInt(tempPax[key]) + delta);
+      renderPaxCounters();
+    }
+
+    function savePaxModal() {
+      const tripId = document.getElementById('pax-trip-id').value;
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      t.paxCheck = { ...tempPax };
+      saveState();
+      closePaxModal();
+      renderDriver();
+      showDriverToast('Pointage des passagers enregistré.');
+    }
+
+    function stampTrip(tripId, key) {
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      if (!t.stamps) t.stamps = {};
+      const now = new Date();
+      t.stamps[key] = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      saveState();
+      renderDriver();
+      if (key === 'depCenter') {
+        openPaxSelectModal(tripId);
+      } else if (key === 'depSite') {
+        openPaxModal(tripId);
+      }
+    }
+
+    function csvEscape(val) {
+      const str = String(val ?? '');
+      if (str.includes(';') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function exportCsv(type) {
+      let rows = [];
+      let filename = '';
+      if (type === 'fleet') {
+        rows.push(['id', 'nom', 'conducteur', 'capacite']);
+        state.fleet.forEach(v => rows.push([v.id, v.name, v.defaultDriver, toInt(v.capacity)]));
+        filename = 'flotte-slv-jalt-paladru.csv';
+      } else {
+        rows.push(['nom', 'lieu', 'duree_min']);
+        state.catalog.forEach(c => rows.push([c.name, c.location, toInt(c.duration)]));
+        filename = 'catalogue-activites-slv-jalt-paladru.csv';
+      }
+      // BOM UTF-8 pour ouverture correcte des accents dans Excel
+      const csvContent = '\uFEFF' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      showCsvFeedback(`Fichier "${filename}" téléchargé.`);
+    }
+
+    function parseCsvLine(line, sep = ';') {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === sep && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    function importCsv(type, event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const text = String(e.target.result || '').replace(/^\uFEFF/, '');
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          if (lines.length < 2) {
+            showCsvFeedback('Le fichier CSV est vide ou ne contient que l\'en-tête.', true);
+            return;
+          }
+          const sep = lines[0].includes(';') ? ';' : ',';
+          const dataLines = lines.slice(1);
+
+          if (type === 'fleet') {
+            const newFleet = dataLines.map((line, i) => {
+              const cols = parseCsvLine(line, sep);
+              return {
+                id: cols[0] || `v${i + 1}`,
+                name: cols[1] || `Véhicule ${i + 1}`,
+                defaultDriver: cols[2] || 'Conducteur',
+                capacity: Math.max(1, toInt(cols[3]) || 4)
+              };
+            }).filter(v => v.name);
+            if (!newFleet.length) {
+              showCsvFeedback('Aucun véhicule valide trouvé dans le fichier.', true);
+              return;
+            }
+            state.fleet = newFleet;
+            saveState();
+            renderAll();
+            showCsvFeedback(`Flotte mise à jour : ${newFleet.length} véhicule(s) importé(s).`);
+          } else {
+            const newCatalog = dataLines.map(line => {
+              const cols = parseCsvLine(line, sep);
+              return {
+                name: cols[0] || '',
+                location: cols[1] || '',
+                duration: Math.max(5, toInt(cols[2]) || 20)
+              };
+            }).filter(c => c.name);
+            if (!newCatalog.length) {
+              showCsvFeedback('Aucune activité valide trouvée dans le fichier.', true);
+              return;
+            }
+            state.catalog = newCatalog;
+            saveState();
+            renderAll();
+            showCsvFeedback(`Catalogue mis à jour : ${newCatalog.length} activité(s) importée(s).`);
+          }
+        } catch (err) {
+          showCsvFeedback('Erreur lors de la lecture du fichier CSV.', true);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function resetDemoData() {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      renderAll();
+    }
+
+    /* MODAL TRAJET */
+    function openTripModal(tripId = '') {
+      document.getElementById('trip-modal').classList.add('open');
+      document.getElementById('trip-day').innerHTML = DAYS.map(d => `<option value="${d}">${d}</option>`).join('');
+      document.getElementById('edit-trip-id').value = tripId || '';
+      renderActTiles();
+
+      if (tripId) {
+        const t = state.trips.find(x => x.id === tripId);
+        if (!t) return;
+        document.getElementById('modal-title').textContent = 'Modifier le trajet';
+        setTripType(t.tripType);
+        document.getElementById('trip-activity').value = t.activityName || '';
+        document.getElementById('trip-location').value = t.location || '';
+        document.getElementById('trip-day').value = t.day;
+        document.getElementById('trip-duration').value = toInt(t.duration) || 20;
+        document.getElementById('trip-time').value = t.time || '09:00';
+        document.getElementById('trip-planned-return').value = t.plannedReturnTime || '';
+        document.getElementById('trip-stay').checked = !!t.stayOnSite;
+        document.getElementById('trip-anim').value = toInt(t.animCount);
+        document.getElementById('trip-kids').value = toInt(t.kidsCount);
+      } else {
+        document.getElementById('modal-title').textContent = 'Nouveau trajet';
+        setTripType('vers');
+        document.getElementById('trip-activity').value = '';
+        document.getElementById('trip-location').value = '';
+        document.getElementById('trip-day').value = selectedDay;
+        document.getElementById('trip-duration').value = 20;
+        document.getElementById('trip-time').value = '09:00';
+        document.getElementById('trip-planned-return').value = '12:00';
+        document.getElementById('trip-stay').checked = false;
+        document.getElementById('trip-anim').value = 1;
+        document.getElementById('trip-kids').value = 7;
+        document.getElementById('driver-vl1').value = '';
+        document.getElementById('driver-vl2').value = '';
+        document.getElementById('link-aller-select').value = '';
+      }
+      updateLinkReturnOptions();
+      unlockActivityFields(false);
+      updateFormPreview();
+    }
+
+    function closeTripModal() {
+      document.getElementById('trip-modal').classList.remove('open');
+    }
+
+    function setTripType(type) {
+      currentTripType = type;
+      document.getElementById('tile-vers').className = 'type-tile' + (type === 'vers' ? ' active-vers' : '');
+      document.getElementById('tile-retour').className = 'type-tile' + (type === 'retour' ? ' active-retour' : '');
+      document.getElementById('link-return-box').classList.toggle('hidden', type !== 'retour');
+      document.getElementById('planned-return-wrap').classList.toggle('hidden', type !== 'vers');
+      document.getElementById('stay-wrap').classList.toggle('hidden', type !== 'vers');
+      document.getElementById('lbl-time').textContent = type === 'vers' ? "Heure d'arrivée sur site" : "Heure de prise en charge (retour)";
+      if (type === 'retour') updateLinkReturnOptions();
+      else unlockActivityFields(false);
+      updateFormPreview();
+    }
+
+    function renderActTiles() {
+      const container = document.getElementById('act-tiles');
+      container.innerHTML = state.catalog.map(c =>
+        `<button type="button" class="act-tile" data-name="${c.name}" onclick="selectCatalogTile('${c.name.replace(/'/g, "\\'")}')">
+          <strong>${c.name}</strong>
+          <small>${toInt(c.duration)} min • ${c.location || 'À définir'}</small>
+        </button>`
+      ).join('');
+    }
+
+    function setDurationQuick(val) {
+      document.getElementById('trip-duration').value = val;
+      syncDurationPills();
+      onDayOrTimeChange();
+    }
+
+    function onDurationInput() {
+      syncDurationPills();
+      onDayOrTimeChange();
+    }
+
+    function syncDurationPills() {
+      const cur = toInt(document.getElementById('trip-duration').value);
+      document.querySelectorAll('.dur-pill').forEach(btn => {
+        btn.classList.toggle('active', toInt(btn.dataset.dur) === cur);
+      });
+    }
+
+    function selectCatalogTile(name) {
+      const item = state.catalog.find(c => c.name === name);
+      if (!item) return;
+      document.getElementById('trip-activity').value = item.name;
+      document.getElementById('trip-location').value = item.location;
+      document.getElementById('trip-duration').value = item.duration;
+      syncDurationPills();
+      highlightActTile(item.name);
+      updateFormPreview();
+    }
+
+    function highlightActTile(name) {
+      document.querySelectorAll('.act-tile').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.name === name);
+      });
+    }
+
+    function unlockActivityFields(lock) {
+      document.getElementById('act-tiles').classList.toggle('locked', lock);
+      document.getElementById('trip-activity').readOnly = lock;
+    }
+
+    function updateLinkReturnOptions() {
+      const day = document.getElementById('trip-day').value;
+      const sel = document.getElementById('link-aller-select');
+      const prevVal = sel.value;
+
+      const validatedKeys = new Set(
+        state.trips.filter(t => t.day === day && t.tripType === 'retour' && t.linkedAllerKey).map(t => t.linkedAllerKey)
+      );
+
+      const groups = new Map();
+      state.trips.filter(t => t.day === day && t.tripType === 'vers').forEach(t => {
+        const key = t.groupKey || t.id;
+        if (validatedKeys.has(key)) return;
+        if (!groups.has(key)) {
+          groups.set(key, {
+            key, activityName: t.activityName, location: t.location, duration: t.duration,
+            time: t.time, plannedReturnTime: t.plannedReturnTime, anim: 0, kids: 0, vehCount: 0
+          });
+        }
+        const g = groups.get(key);
+        g.anim += toInt(t.animCount);
+        g.kids += toInt(t.kidsCount);
+        g.vehCount += 1;
+      });
+
+      sel.innerHTML = `<option value="">-- Sélectionner un voyage aller --</option>` +
+        Array.from(groups.values()).map(g =>
+          `<option value="${g.key}">${g.activityName} (${g.time}${g.plannedReturnTime ? ' → retour ' + g.plannedReturnTime : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
+        ).join('');
+      if (prevVal && groups.has(prevVal)) sel.value = prevVal;
+    }
+
+    function applyLinkedAller() {
+      const key = document.getElementById('link-aller-select').value;
+      if (!key) {
+        unlockActivityFields(false);
+        return;
+      }
+      const day = document.getElementById('trip-day').value;
+      const allers = state.trips.filter(t => t.day === day && t.tripType === 'vers' && (t.groupKey || t.id) === key);
+      if (!allers.length) return;
+      const first = allers[0];
+      const totalAnim = allers.reduce((acc, t) => acc + toInt(t.animCount), 0);
+      const totalKids = allers.reduce((acc, t) => acc + toInt(t.kidsCount), 0);
+
+      document.getElementById('trip-activity').value = first.activityName;
+      document.getElementById('trip-location').value = first.location || '';
+      document.getElementById('trip-duration').value = toInt(first.duration) || 20;
+      if (first.plannedReturnTime) document.getElementById('trip-time').value = first.plannedReturnTime;
+      document.getElementById('trip-anim').value = totalAnim;
+      document.getElementById('trip-kids').value = totalKids;
+
+      highlightActTile(first.activityName);
+      unlockActivityFields(true);
+      updateFormPreview();
+    }
+
+    function onDayOrTimeChange() {
+      if (currentTripType === 'retour') updateLinkReturnOptions();
+      updateFormPreview();
+    }
+
+    function updateFormPreview() {
+      const anim = toInt(document.getElementById('trip-anim').value);
+      const kids = toInt(document.getElementById('trip-kids').value);
+      const total = anim + kids;
+      const reqVehIds = getRequiredVehicleIds(total);
+      syncDurationPills();
+
+      const vehNames = reqVehIds.map(id => {
+        const v = getVehicle(id);
+        return `${v.name} (${v.defaultDriver})`;
+      }).join(', ');
+      const paxBar = document.getElementById('summary-pax-bar');
+      if (paxBar) {
+        paxBar.textContent = `Total : ${total} passagers (${anim} anim. + ${kids} enf.) → ${reqVehIds.length} véhicule${reqVehIds.length > 1 ? 's' : ''} : ${vehNames}`;
+      }
+
+      const needVl1 = reqVehIds.includes('vl1');
+      const needVl2 = reqVehIds.includes('vl2');
+      document.getElementById('vl-drivers-box').classList.toggle('hidden', !needVl1 && !needVl2);
+      document.getElementById('vl1-wrap').classList.toggle('hidden', !needVl1);
+      document.getElementById('vl2-wrap').classList.toggle('hidden', !needVl2);
+
+      const day = document.getElementById('trip-day').value;
+      const editId = document.getElementById('edit-trip-id').value;
+      const tempTrip = {
+        tripType: currentTripType,
+        time: document.getElementById('trip-time').value,
+        duration: document.getElementById('trip-duration').value,
+        plannedReturnTime: document.getElementById('trip-planned-return').value,
+        stayOnSite: document.getElementById('trip-stay').checked
+      };
+      const sched = calcTripSchedule(tempTrip);
+
+      const statusHtml = state.fleet.map(v => {
+        const conflict = state.trips.find(t => {
+          if (t.day !== day || t.vehicleId !== v.id || t.id === editId) return false;
+          const s = calcTripSchedule(t);
+          return sched.startMin < s.endMin && s.startMin < sched.endMin;
+        });
+        if (conflict) {
+          const cs = calcTripSchedule(conflict);
+          return `<div class="avail-item busy">🔴 ${v.name}<br><small>Occupé → ${cs.returnCenter}</small></div>`;
+        }
+        return `<div class="avail-item ok">🟢 ${v.name}<br><small>Disponible</small></div>`;
+      }).join('');
+
+      document.getElementById('availability-box').innerHTML = `
+        <div style="font-size:12px; font-weight:700;">
+          Créneau estimé : Départ <strong>${sched.departCenter}</strong> → Retour centre <strong>${sched.returnCenter}</strong>
+          • Total : <strong>${total} passagers</strong> (${reqVehIds.length} véhicule${reqVehIds.length > 1 ? 's' : ''})
+          ${currentTripType === 'vers' && tempTrip.stayOnSite && tempTrip.plannedReturnTime ? `<br><span style="color:var(--purple);">Reste sur place jusqu'à ${sched.departActivity}</span>` : ''}
+        </div>
+        <div class="avail-grid">${statusHtml}</div>
+      `;
+    }
+
+    function saveTrip() {
+      const activityName = document.getElementById('trip-activity').value.trim();
+      if (!activityName) return;
+      const location = document.getElementById('trip-location').value.trim();
+      const day = document.getElementById('trip-day').value;
+      const duration = Math.max(5, toInt(document.getElementById('trip-duration').value) || 20);
+      const time = document.getElementById('trip-time').value || '09:00';
+      const plannedReturnTime = document.getElementById('trip-planned-return').value || '';
+      const stayOnSite = document.getElementById('trip-stay').checked;
+      let remAnim = toInt(document.getElementById('trip-anim').value);
+      let remKids = toInt(document.getElementById('trip-kids').value);
+      const linkedAllerKey = currentTripType === 'retour' ? (document.getElementById('link-aller-select').value || '') : '';
+      const editId = document.getElementById('edit-trip-id').value;
+
+      if (editId) {
+        const idx = state.trips.findIndex(t => t.id === editId);
+        if (idx !== -1) {
+          state.trips[idx] = {
+            ...state.trips[idx],
+            tripType: currentTripType, activityName, location, day, duration, time,
+            plannedReturnTime, stayOnSite, animCount: remAnim, kidsCount: remKids,
+            returnPaxCount: currentTripType === 'retour' ? (remAnim + remKids) : 0
+          };
+        }
+      } else {
+        const totalPax = remAnim + remKids;
+        const reqIds = getRequiredVehicleIds(totalPax);
+        const groupKey = 'grp_' + Date.now();
+        const vl1Name = document.getElementById('driver-vl1').value.trim();
+        const vl2Name = document.getElementById('driver-vl2').value.trim();
+
+        // Allocation : 1 animateur par véhicule en priorité sur les minibus
+        const alloc = reqIds.map(id => {
+          const v = getVehicle(id);
+          let driver = v.defaultDriver;
+          if (id === 'vl1' && vl1Name) driver = vl1Name;
+          if (id === 'vl2' && vl2Name) driver = vl2Name;
+          return { vehicleId: id, driver, cap: toInt(v.capacity), anim: 0, kids: 0 };
+        });
+
+        for (const a of alloc) {
+          if (remAnim > 0 && a.anim < a.cap) { a.anim += 1; remAnim -= 1; }
+        }
+        for (const a of alloc) {
+          while (remAnim > 0 && a.anim + a.kids < a.cap) { a.anim += 1; remAnim -= 1; }
+        }
+        for (const a of alloc) {
+          while (remKids > 0 && a.anim + a.kids < a.cap) { a.kids += 1; remKids -= 1; }
+        }
+
+        alloc.forEach((a, i) => {
+          state.trips.push({
+            id: 't_' + Date.now() + '_' + i,
+            groupKey,
+            linkedAllerKey,
+            tripType: currentTripType,
+            activityName,
+            location,
+            day,
+            time,
+            duration,
+            plannedReturnTime: currentTripType === 'vers' ? plannedReturnTime : '',
+            stayOnSite: currentTripType === 'vers' ? stayOnSite : false,
+            vehicleId: a.vehicleId,
+            driver: a.driver,
+            animCount: a.anim,
+            kidsCount: a.kids,
+            returnPaxCount: currentTripType === 'retour' ? (a.anim + a.kids) : 0,
+            stamps: {},
+            paxCheck: { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 }
+          });
+        });
+      }
+
+      saveState();
+      selectedDay = day;
+      closeTripModal();
+      renderAll();
+    }
+
+    function deleteTrip(tripId) {
+      state.trips = state.trips.filter(t => t.id !== tripId);
+      saveState();
+      renderAll();
+    }
+
+    function alertDelay(tripId) {
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      const v = getVehicle(t.vehicleId);
+      showDriverToast(`⚠️ Alerte retard envoyée pour ${v.name} (${t.driver}) - ${t.activityName}.`);
+    }
+
+    function renderSettings() {
+      const fleetEl = document.getElementById('fleet-list');
+      if (fleetEl) {
+        fleetEl.innerHTML = state.fleet.map((v, idx) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
+            <div>
+              <strong>${v.name}</strong>
+              <div class="section-sub">${v.defaultDriver} • ${toInt(v.capacity)} places</div>
+            </div>
+            <span class="badge badge-veh">${v.id}</span>
+          </div>
+        `).join('');
+      }
+
+      const catEl = document.getElementById('catalog-list');
+      if (catEl) {
+        catEl.innerHTML = state.catalog.map((c, idx) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
+            <div>
+              <strong>${c.name}</strong>
+              <div class="section-sub">📍 ${c.location || 'À définir'} • ${toInt(c.duration)} min</div>
+            </div>
+            <button class="btn btn-sm btn-danger" onclick="removeCatalogActivity(${idx})">🗑️</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function addCatalogActivity() {
+      const nameEl = document.getElementById('new-act-name');
+      const locEl = document.getElementById('new-act-loc');
+      const durEl = document.getElementById('new-act-dur');
+      const name = (nameEl.value || '').trim();
+      if (!name) return;
+      state.catalog.push({
+        name,
+        location: (locEl.value || '').trim(),
+        duration: Math.max(5, toInt(durEl.value) || 20)
+      });
+      nameEl.value = '';
+      locEl.value = '';
+      durEl.value = '20';
+      saveState();
+      renderSettings();
+    }
+
+    function removeCatalogActivity(idx) {
+      state.catalog.splice(idx, 1);
+      saveState();
+      renderSettings();
+    }
+
+    function triggerImport(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) {
+        el.value = '';
+        el.click();
+      }
+    }
+
+    function showCsvFeedback(msg, isError = false) {
+      const el = document.getElementById('csv-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.background = isError ? 'var(--danger-soft)' : 'var(--success-soft)';
+      el.style.color = isError ? 'var(--danger)' : '#065f46';
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sauvegarde-slv-jalt-paladru.json';
+      a.click();
+    }
+
+    function renderAll() {
+      renderDirection();
+      renderCalendar();
+      renderDriver();
+      renderSettings();
+    }
+
+
+    /* ====== COMPTES, DROITS ET BASE PARTAGÉE (Supabase) ====== */
+    const CFG = window.TRANSPORT_CONFIG || {};
+    const sb = (window.supabase && CFG.url && !CFG.url.includes('VOTRE')) ? supabase.createClient(CFG.url, CFG.key) : null;
+    var ME = null, snap = {}, timer = null, canal = null, pendingRender = false;
+    const isDir = () => !!ME && ME.role === 'Direction';
+    const $a = id => document.getElementById(id);
+    function msg(t) { const d = document.createElement('div'); d.id = 'toast-g'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+    function flat() {
+      const m = {}, add = (c, id, d) => m[c + '|' + id] = JSON.stringify(d);
+      state.trips.forEach(t => add('trips', t.id, t)); state.fleet.forEach(v => add('fleet', v.id, v));
+      state.catalog.forEach(a => add('catalog', a.name, a)); add('cfg', 'roster', state.roster); return m;
+    }
+    async function push() {
+      if (!sb || !ME) return;
+      const now = flat(), up = [], del = [], sp = k => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
+      for (const k in now) if (snap[k] !== now[k]) { const [c, id] = sp(k); up.push({ coll: c, id, data: JSON.parse(now[k]) }); }
+      for (const k in snap) if (!(k in now)) { const [c, id] = sp(k); del.push({ coll: c, id }); }
+      if (isDir()) {
+        if (up.length) { const { error } = await sb.from('records').upsert(up); if (error) return msg('Non enregistré : ' + error.message); }
+        for (const d of del) { const { error } = await sb.from('records').delete().match(d); if (error) return msg('Suppression refusée : ' + error.message); }
+      } else {
+        for (const u of up) { const { error } = await sb.from('records').update({ data: u.data }).match({ coll: u.coll, id: u.id }); if (error) return msg('Non enregistré : ' + error.message); }
+      }
+      snap = now;
+    }
+    function upArr(a, id, d, del) { const i = a.findIndex(x => x.id === id); if (del) { if (i >= 0) a.splice(i, 1); } else if (i >= 0) a[i] = d; else a.push(d); }
+    function setRec(c, id, data, del) {
+      if (c === 'trips') upArr(state.trips, id, data, del);
+      else if (c === 'fleet') upArr(state.fleet, id, data, del);
+      else if (c === 'catalog') { const i = state.catalog.findIndex(a => a.name === id); if (del) { if (i >= 0) state.catalog.splice(i, 1); } else if (i >= 0) state.catalog[i] = data; else state.catalog.push(data); }
+      else if (c === 'cfg' && id === 'roster' && !del) state.roster = data;
+      if (del) delete snap[c + '|' + id]; else snap[c + '|' + id] = JSON.stringify(data);
+    }
+    function tryRender() {
+      if (!pendingRender) return; const a = document.activeElement;
+      if (document.querySelector('.modal-backdrop.open') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+      pendingRender = false; renderAll();
+    }
+    setInterval(tryRender, 1500);
+    async function charger(uid) {
+      const { data: ps } = await sb.from('profiles').select('*');
+      ME = (ps || []).find(p => p.id === uid) || null;
+      if (!ME) return 'absent'; if (!ME.ok) { ME = null; return 'attente'; }
+      snap = {}; let from = 0, n = 0;
+      for (;;) {
+        const { data, error } = await sb.from('records').select('coll,id,data').order('coll').order('id').range(from, from + 999);
+        if (error) { msg('Lecture impossible : ' + error.message); break; }
+        data.forEach(r => { setRec(r.coll, r.id, r.data, false); n++; });
+        if (data.length < 1000) break; from += 1000;
+      }
+      if (!n && isDir()) { state.fleet = JSON.parse(JSON.stringify(DEFAULT_STATE.fleet)); state.catalog = JSON.parse(JSON.stringify(DEFAULT_STATE.catalog)); saveState(); msg('Flotte et catalogue de départ créés'); }
+      if (canal) sb.removeChannel(canal);
+      canal = sb.channel('transports')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, p => {
+          const del = p.eventType === 'DELETE', r = del ? p.old : p.new; if (!r || !r.coll) return;
+          if (!del && snap[r.coll + '|' + r.id] === JSON.stringify(r.data)) return;
+          setRec(r.coll, r.id, del ? null : r.data, del); pendingRender = true; tryRender();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, async p => {
+          if (p.new && p.new.id === ME.id && (p.new.role !== ME.role || !p.new.ok)) { location.reload(); return; }
+          if (isDir()) renderAccounts();
+        }).subscribe();
+      return 'ok';
+    }
+    function entrer() {
+      $a('auth').classList.add('hidden');
+      $a('whoami').textContent = ME.nom + ' · ' + ME.role;
+      document.querySelectorAll('.tab-btn').forEach(b => { if (!isDir() && (b.dataset.tab === 'direction' || b.dataset.tab === 'settings')) b.style.display = 'none'; });
+      switchTab(isDir() ? 'direction' : 'driver');
+    }
+    function authMode(signup) { $a('auth-login').classList.toggle('hidden', signup); $a('auth-signup').classList.toggle('hidden', !signup); }
+    async function connexion() {
+      const err = $a('a_err'); err.textContent = '';
+      const { data, error } = await sb.auth.signInWithPassword({ email: $a('a_mail').value.trim().toLowerCase(), password: $a('a_mdp').value });
+      if (error) { err.textContent = /invalid login/i.test(error.message) ? 'Adresse e-mail ou mot de passe incorrect.' : /not confirmed/i.test(error.message) ? 'E-mail non confirmé (voir le guide).' : 'Erreur : ' + error.message; return; }
+      const r = await charger(data.user.id);
+      if (r !== 'ok') { await sb.auth.signOut(); err.textContent = r === 'attente' ? 'Ton compte attend l’autorisation de la direction.' : 'Compte introuvable.'; return; }
+      entrer();
+    }
+    async function demande() {
+      const nom = $a('s_nom').value.trim(), m = $a('s_mail').value.trim().toLowerCase(), p = $a('s_mdp').value, err = $a('s_err'); err.textContent = '';
+      if (!nom) { err.textContent = 'Indique ton prénom.'; return; } if (!/^\S+@\S+\.\S+$/.test(m)) { err.textContent = 'Adresse e-mail invalide.'; return; } if (p.length < 8) { err.textContent = 'Mot de passe : 8 caractères minimum.'; return; }
+      const { error } = await sb.auth.signUp({ email: m, password: p, options: { data: { nom } } });
+      if (error) { err.textContent = /already|registered/i.test(error.message) ? 'Cette adresse a déjà un compte.' : 'Erreur : ' + error.message; return; }
+      await sb.auth.signOut(); authMode(false); $a('a_err').textContent = 'Demande envoyée : attends l’autorisation de la direction.';
+    }
+    async function logout() { await sb.auth.signOut(); location.reload(); }
+    async function renderAccounts() {
+      const el = $a('accounts-card'); if (!el || !isDir()) return;
+      const { data } = await sb.from('profiles').select('*').order('created_at'); const L = (data || []).slice().sort((a, b) => a.ok - b.ok);
+      el.innerHTML = '<h3 style="margin-top:0;">👤 Comptes</h3><div class="section-sub mb-3">Autorise les demandes d’accès et choisis le rôle : <strong>Direction</strong> (tout gérer) ou <strong>Conducteur</strong> (consulter les trajets et pointer).</div>' +
+        (L.map(p => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:1;min-width:160px"><strong>${p.nom}</strong><div class="section-sub">${p.email}${p.ok ? '' : ' · <b style="color:var(--retour)">en attente</b>'}</div></div>` +
+          (p.id === ME.id ? '<span class="section-sub">(vous)</span>' : `${p.ok ? '' : `<button class="btn btn-success" onclick="accOk('${p.id}')">Autoriser</button>`}<select onchange="accRole('${p.id}',this.value)"><option ${p.role === 'Conducteur' ? 'selected' : ''}>Conducteur</option><option ${p.role === 'Direction' ? 'selected' : ''}>Direction</option></select><button class="btn btn-danger" onclick="accDel('${p.id}')">Retirer</button>`) + '</div>').join('') || '');
+    }
+    async function accOk(id) { await sb.from('profiles').update({ ok: true }).eq('id', id); renderAccounts(); msg('Compte autorisé'); }
+    async function accRole(id, role) { await sb.from('profiles').update({ role }).eq('id', id); msg('Rôle modifié'); }
+    async function accDel(id) { if (!confirm('Retirer ce compte ? (Pense aussi à le supprimer dans Supabase : Authentication > Users.)')) return; await sb.from('profiles').delete().eq('id', id); renderAccounts(); }
+    /* verrou côté écran (le serveur applique les mêmes règles) */
+    ['openTripModal', 'saveTrip', 'deleteTrip', 'addCatalogActivity', 'removeCatalogActivity', 'importCsv', 'exportData'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
+    const _renderAll = renderAll; renderAll = function () { _renderAll(); renderAccounts(); };
+    async function boot() {
+      const err = $a('a_err');
+      if (!sb) { err.textContent = 'Configuration manquante : renseigne config.js.'; return; }
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) { const r = await charger(session.user.id); if (r === 'ok') { entrer(); return; } await sb.auth.signOut(); err.textContent = r === 'attente' ? 'Ton compte attend l’autorisation de la direction.' : 'Compte introuvable.'; return; }
+      err.textContent = '';
+    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    boot();
+  </script>
+</body>
+</html>
