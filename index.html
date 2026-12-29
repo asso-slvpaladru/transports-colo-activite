@@ -643,6 +643,19 @@
     }
     .btn-alert:hover { background: #b91c1c; }
 
+    .veh-tile { cursor: pointer; user-select: none; }
+    .veh-tile.sel { box-shadow: 0 0 0 2px var(--primary); }
+    .veh-tile:not(.sel) { opacity: 0.6; }
+    .warn-box { background: var(--danger-soft); border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; margin-top: 10px; }
+    .hint-box { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700; margin-top: 10px; }
+    .soft-box { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .check-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+    .check-row input { width: auto; }
+    .fleet-row { display: grid; grid-template-columns: 1.2fr 1.2fr 70px auto; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); align-items: center; }
+    .fleet-row.head { font-size: 11px; font-weight: 700; color: var(--muted); border-bottom: none; padding-bottom: 0; }
+    #toast-undo { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 12px; z-index: 410; font-weight: 600; max-width: 92%; display: flex; gap: 12px; align-items: center; }
+    #toast-undo button { background: #fff; color: #0f172a; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; cursor: pointer; }
+
     .hidden { display: none !important; }
     .text-muted { color: var(--muted); }
     .mt-2 { margin-top: 8px; }
@@ -708,7 +721,10 @@
           <h1 class="section-title">📅 Planning Direction</h1>
           <div class="section-sub">Répartition automatique sans doublon • Priorité 1 animateur par minibus</div>
         </div>
-        <button class="btn btn-primary" onclick="openTripModal()">＋ Nouveau trajet</button>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn" onclick="copyDayWhatsapp()">📋 Copier la journée (WhatsApp)</button>
+          <button class="btn btn-primary" onclick="openTripModal()">＋ Nouveau trajet</button>
+        </div>
       </div>
       <div id="dir-days" class="days-bar"></div>
       <div id="dir-list"></div>
@@ -747,7 +763,7 @@
       <div class="section-header">
         <div>
           <h1 class="section-title">🚐 Interface Conducteur</h1>
-          <div class="section-sub">Horodatage réel, pointage des passagers et alertes retard</div>
+          <div class="section-sub">Horodatage réel et pointage des passagers</div>
         </div>
       </div>
       <div class="card">
@@ -771,7 +787,7 @@
       <div class="section-header">
         <div>
           <h1 class="section-title">⚙️ Catalogue &amp; Flotte</h1>
-          <div class="section-sub">Gestion des véhicules, des activités et sauvegarde locale</div>
+          <div class="section-sub">Véhicules, activités, comptes et sauvegardes</div>
         </div>
       </div>
 
@@ -779,6 +795,7 @@
         <div class="card">
           <h3 style="margin-top:0;">Flotte de véhicules</h3>
           <div id="fleet-list"></div>
+          <button class="btn btn-sm mt-3" onclick="addVeh()">＋ Ajouter un véhicule</button>
         </div>
 
         <div class="card">
@@ -810,7 +827,11 @@
         </div>
         <div id="csv-feedback" class="hidden" style="font-size:13px; font-weight:700; padding:8px 12px; border-radius:8px; margin-bottom:10px;"></div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
-          <button class="btn" onclick="exportData()">⬇️ Exporter sauvegarde complète (.json)</button>
+          <button class="btn btn-success" onclick="exportTripsCsv()">📊 Télécharger le planning et les pointages (.csv)</button>
+          <button class="btn" onclick="exportData()">⬇️ Sauvegarde complète (.json)</button>
+          <button class="btn" onclick="triggerImport('import-backup-json')">⬆️ Restaurer une sauvegarde (.json)</button>
+          <input type="file" id="import-backup-json" accept=".json,application/json" class="hidden" onchange="restoreData(event)" />
+          <button class="btn btn-danger" onclick="resetStamps()">↺ Remettre à zéro les pointages</button>
           
         </div>
       </div>
@@ -847,38 +868,76 @@
       <div class="mb-3">
         <label>2. Choix de l'activité</label>
         <div id="act-tiles" class="act-tiles"></div>
-        <input type="text" id="trip-activity" placeholder="Ou saisir un nom libre..." maxlength="60" oninput="updateFormPreview()" />
+        <div class="grid-2">
+          <input type="text" id="trip-activity" placeholder="Ou saisir un nom libre..." maxlength="60" />
+          <input type="text" id="trip-label" placeholder="Précision (ex. : Groupe 1) — facultatif" maxlength="40" />
+        </div>
       </div>
 
       <div class="mb-3">
         <label for="trip-location">3. Lieu</label>
-        <input type="text" id="trip-location" placeholder="Ex : Écurie du Pin, Base nautique..." maxlength="80" />
+        <input type="text" id="trip-location" placeholder="Ex : Écurie du Pin, Base nautique..." maxlength="80" oninput="updateFormPreview()" />
       </div>
 
-      <div class="grid-2 mb-3">
+      <div class="grid-2 mb-2">
         <div>
           <label for="trip-day">4. Jour</label>
           <select id="trip-day" onchange="onDayOrTimeChange()"></select>
         </div>
         <div>
-          <label id="lbl-time" for="trip-time">Heure d'arrivée sur site</label>
+          <label id="lbl-time" for="trip-time">Heure de départ du centre</label>
           <input type="time" id="trip-time" value="09:00" oninput="onDayOrTimeChange()" />
         </div>
       </div>
-
-      <div id="planned-return-wrap" class="mb-3" style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:10px 12px;">
-        <label for="trip-planned-return">Heure prévue du retour (optionnel — facilite la saisie du retour)</label>
-        <input type="time" id="trip-planned-return" value="12:00" oninput="onDayOrTimeChange()" />
+      <div id="time-mode-wrap" class="dur-pills mb-3">
+        <span class="text-muted" style="font-size:12px; font-weight:700;">Je saisis l'heure de :</span>
+        <button type="button" id="tm-dep" class="dur-pill" onclick="setTimeMode('dep')">Départ</button>
+        <button type="button" id="tm-arr" class="dur-pill" onclick="setTimeMode('arr')">Arrivée sur site</button>
       </div>
 
       <div class="mb-3">
-        <label for="trip-duration">Durée du trajet (aller simple)</label>
-        <div class="dur-pills">
-          <button type="button" class="dur-pill" data-dur="15" onclick="setDurationQuick(15)">15 min</button>
-          <button type="button" class="dur-pill active" data-dur="20" onclick="setDurationQuick(20)">20 min</button>
-          <button type="button" class="dur-pill" data-dur="25" onclick="setDurationQuick(25)">25 min</button>
-          <button type="button" class="dur-pill" data-dur="30" onclick="setDurationQuick(30)">30 min</button>
-          <input type="number" id="trip-duration" value="20" min="5" max="180" style="width:82px;" oninput="onDurationInput()" />
+        <label class="check-row">
+          <input type="checkbox" id="trip-from-site" onchange="onFromSiteChange()" />
+          <span id="lbl-from-site">Le véhicule ne part pas du centre</span>
+        </label>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div>
+          <label for="trip-duration">Durée de route (aller simple)</label>
+          <div class="dur-pills">
+            <button type="button" class="dur-pill" data-dur="15" onclick="setDurationQuick(15)">15</button>
+            <button type="button" class="dur-pill" data-dur="20" onclick="setDurationQuick(20)">20</button>
+            <button type="button" class="dur-pill" data-dur="25" onclick="setDurationQuick(25)">25</button>
+            <button type="button" class="dur-pill" data-dur="30" onclick="setDurationQuick(30)">30</button>
+            <input type="number" id="trip-duration" value="20" min="5" max="180" style="width:72px;" oninput="onDurationInput()" />
+          </div>
+        </div>
+        <div>
+          <label for="trip-site">Temps sur place (dépose / embarquement)</label>
+          <div class="dur-pills">
+            <button type="button" class="dur-pill" data-site="0" onclick="setSiteQuick(0)">0</button>
+            <button type="button" class="dur-pill" data-site="5" onclick="setSiteQuick(5)">5</button>
+            <button type="button" class="dur-pill" data-site="10" onclick="setSiteQuick(10)">10</button>
+            <input type="number" id="trip-site" value="5" min="0" max="60" style="width:72px;" oninput="onDurationInput()" />
+          </div>
+        </div>
+      </div>
+
+      <div id="end-wrap" class="soft-box mb-3">
+        <label for="trip-end">Après la dépose, le véhicule…</label>
+        <select id="trip-end" onchange="onDayOrTimeChange()">
+          <option value="back">revient au centre</option>
+          <option value="stayOpen">reste sur place (son prochain trajet partira de là)</option>
+          <option value="stayReturn">attend sur place et ramène ce groupe au centre</option>
+        </select>
+        <label id="need-return-row" class="check-row mt-3">
+          <input type="checkbox" id="trip-need-return" checked onchange="onDayOrTimeChange()" />
+          <span>Un trajet retour sera à saisir pour ce groupe</span>
+        </label>
+        <div id="planned-return-wrap" class="mt-2">
+          <label id="lbl-planned" for="trip-planned-return">Heure prévue du retour</label>
+          <input type="time" id="trip-planned-return" value="12:00" oninput="onDayOrTimeChange()" />
         </div>
       </div>
 
@@ -895,31 +954,13 @@
 
       <div id="summary-pax-bar" class="summary-blue-bar"></div>
 
-      <!-- Prénoms conducteurs VL si nécessaires -->
-      <div id="vl-drivers-box" class="grid-2 mb-3 hidden">
-        <div id="vl1-wrap" class="hidden">
-          <label for="driver-vl1">Prénom conducteur VL 1</label>
-          <input type="text" id="driver-vl1" placeholder="Ex : Lucas" maxlength="40" />
-        </div>
-        <div id="vl2-wrap" class="hidden">
-          <label for="driver-vl2">Prénom conducteur VL 2</label>
-          <input type="text" id="driver-vl2" placeholder="Ex : Emma" maxlength="40" />
-        </div>
-      </div>
-
-      <div id="stay-wrap" class="mb-3">
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;">
-          <input type="checkbox" id="trip-stay" style="width:auto;" onchange="onDayOrTimeChange()" />
-          <span>Le véhicule reste sur place pendant l'activité</span>
-        </label>
-      </div>
-
-      <!-- Résumé & Disponibilité en temps réel (visuel Créneau estimé conservé) -->
+      <!-- Créneau, véhicules (cliquables), conflits et conducteurs -->
       <div id="availability-box" class="avail-box"></div>
 
-      <div style="display:flex; gap:8px; margin-top:16px;">
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
         <button class="btn" onclick="closeTripModal()">Annuler</button>
-        <button class="btn btn-primary" style="flex:1;" onclick="saveTrip()">✅ Valider et enregistrer</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="saveTrip()">✅ Valider</button>
+        <button id="btn-save-next" class="btn btn-success" style="flex:1;" onclick="saveTrip(true)">✅ Valider + trajet suivant</button>
       </div>
     </div>
   </div>
@@ -1053,42 +1094,60 @@
       return state.fleet.find(v => v.id === id) || state.fleet[0] || { id: '', name: 'Véhicule inconnu', defaultDriver: '', capacity: 0 };
     }
 
+    /* ====== MODÈLE D'UN TRAJET ======
+       time      : heure d'arrivée sur le site (référence)
+       duration  : minutes de route (aller simple)
+       siteMin   : minutes passées sur place pour la dépose ou l'embarquement (0 pour les anciens trajets)
+       fromSite  : le véhicule ne part pas du centre (il est déjà sur un lieu)
+       endMode   : pour un aller — back (revient au centre), stayReturn (attend et ramène le groupe), stayOpen (reste sur place) */
+    function tripEndMode(t) {
+      if (t.tripType !== 'vers') return 'back';
+      if (t.endMode === 'back' || t.endMode === 'stayReturn' || t.endMode === 'stayOpen') return t.endMode;
+      return (t.stayOnSite && t.plannedReturnTime) ? 'stayReturn' : 'back';
+    }
+
     function calcTripSchedule(trip) {
       const dur = Math.max(5, toInt(trip.duration) || 20);
+      const site = Math.min(60, toInt(trip.siteMin));
       const tMin = timeToMin(trip.time || '09:00');
-      if (trip.tripType === 'vers') {
-        const departCenter = tMin - dur;
-        const arriveSite = tMin;
-        let departActivity = arriveSite;
-        let returnCenter = arriveSite + dur;
-        if (trip.stayOnSite && trip.plannedReturnTime) {
-          const retMin = timeToMin(trip.plannedReturnTime);
-          if (retMin > arriveSite) {
-            departActivity = retMin;
-            returnCenter = retMin + dur;
-          }
-        }
-        return {
-          startMin: departCenter,
-          endMin: returnCenter,
-          departCenter: minToTime(departCenter),
-          arriveSite: minToTime(arriveSite),
-          departActivity: minToTime(departActivity),
-          returnCenter: minToTime(returnCenter)
-        };
-      } else {
-        const departCenter = tMin - dur;
-        const arriveSite = tMin;
-        const returnCenter = tMin + dur;
-        return {
-          startMin: departCenter,
-          endMin: returnCenter,
-          departCenter: minToTime(departCenter),
-          arriveSite: minToTime(arriveSite),
-          departActivity: minToTime(arriveSite),
-          returnCenter: minToTime(returnCenter)
-        };
+      const isVers = trip.tripType === 'vers';
+      const fromSite = !!trip.fromSite;
+      const mode = tripEndMode(trip);
+      const start = (!isVers && fromSite) ? tMin : tMin - dur;
+      let leave = tMin + site;
+      let end = leave + dur;
+      let endsAtCentre = true;
+      if (isVers && mode === 'stayReturn') {
+        const retMin = timeToMin(trip.plannedReturnTime);
+        if (trip.plannedReturnTime && retMin > tMin) { leave = retMin; end = retMin + dur; }
+      } else if (isVers && mode === 'stayOpen') {
+        end = leave;
+        endsAtCentre = false;
       }
+      return {
+        startMin: start,
+        endMin: end,
+        fromSite,
+        endsAtCentre,
+        mode,
+        departCenter: minToTime(start),
+        arriveSite: minToTime(tMin),
+        departActivity: minToTime(leave),
+        returnCenter: minToTime(end)
+      };
+    }
+
+    // Étapes réelles d'un trajet (affichage et pointage conducteur)
+    function tripSteps(t, s) {
+      const isVers = t.tripType === 'vers';
+      const steps = [];
+      if (isVers || !s.fromSite) steps.push({ key: 'depCenter', label: s.fromSite ? 'Départ' : 'Départ centre', time: s.departCenter });
+      steps.push({ key: 'arrSite', label: (!isVers && s.fromSite) ? 'Prise en charge' : 'Arrivée site', time: s.arriveSite });
+      if (s.endsAtCentre) {
+        steps.push({ key: 'depSite', label: s.mode === 'stayReturn' ? 'Fin attente' : 'Départ site', time: s.departActivity });
+        steps.push({ key: 'arrCenter', label: 'Retour centre', time: s.returnCenter });
+      }
+      return steps;
     }
 
     function detectConflicts(day, excludeIds = []) {
@@ -1108,16 +1167,51 @@
       return conflicts;
     }
 
-    function getRequiredVehicleIds(totalPax) {
-      const chosen = [];
-      let rem = totalPax;
-      for (const v of state.fleet) {
-        if (rem <= 0) break;
-        chosen.push(v.id);
-        rem -= toInt(v.capacity);
-      }
-      if (!chosen.length && state.fleet.length) chosen.push(state.fleet[0].id);
-      return chosen;
+    // Premier trajet du véhicule qui chevauche le créneau donné (ou null)
+    function vehicleConflict(vehId, day, sched, excludeId) {
+      let found = null;
+      state.trips.forEach(t => {
+        if (t.day !== day || t.vehicleId !== vehId || t.id === excludeId) return;
+        const s = calcTripSchedule(t);
+        if (sched.startMin < s.endMin && s.startMin < sched.endMin && (!found || s.startMin < found.s.startMin)) found = { t, s };
+      });
+      return found;
+    }
+
+    // Lieu où se trouve le véhicule à une heure donnée : '' = au centre, sinon le nom du lieu où il est resté
+    function vehiclePlaceAt(vehId, day, atMin, excludeId) {
+      let last = null;
+      state.trips.forEach(t => {
+        if (t.day !== day || t.vehicleId !== vehId || t.id === excludeId) return;
+        const s = calcTripSchedule(t);
+        if (s.startMin < atMin && (!last || s.startMin > last.s.startMin)) last = { t, s };
+      });
+      if (!last || last.s.endsAtCentre) return '';
+      return String(last.t.location || last.t.activityName || 'un autre lieu');
+    }
+
+    // Heure du prochain trajet du véhicule après le créneau (ou null)
+    function vehicleNextStart(vehId, day, fromMin, excludeId) {
+      let next = null;
+      state.trips.forEach(t => {
+        if (t.day !== day || t.vehicleId !== vehId || t.id === excludeId) return;
+        const s = calcTripSchedule(t);
+        if (s.startMin >= fromMin && (next === null || s.startMin < next)) next = s.startMin;
+      });
+      return next;
+    }
+
+    function placeIssue(t, s) {
+      const place = vehiclePlaceAt(t.vehicleId, t.day, s.startMin, t.id);
+      if (!s.fromSite && place) return `Véhicule resté à ${place}`;
+      if (s.fromSite && !place) return 'Véhicule au centre à cette heure';
+      return '';
+    }
+
+    // Un aller pour lequel un retour reste à saisir
+    function isLinkableAller(t) {
+      if (t.tripType !== 'vers' || tripEndMode(t) === 'stayReturn') return false;
+      return t.needsReturn !== undefined ? !!t.needsReturn : !!t.plannedReturnTime;
     }
 
     function switchTab(tab) {
@@ -1149,6 +1243,7 @@
         .filter(t => t.day === selectedDay)
         .sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
       const conflicts = detectConflicts(selectedDay);
+      const linked = new Set(dayTrips.filter(t => t.tripType === 'retour' && t.linkedAllerKey).map(t => t.linkedAllerKey));
       const container = document.getElementById('dir-list');
 
       if (!dayTrips.length) {
@@ -1164,6 +1259,10 @@
         const anim = toInt(t.animCount);
         const kids = toInt(t.kidsCount);
         const total = isVers ? anim + kids : toInt(t.returnPaxCount || (anim + kids));
+        const place = placeIssue(t, s);
+        const id = escJs(t.id);
+        const canReturn = isLinkableAller(t) && !linked.has(t.groupKey || t.id);
+        const site = Math.min(60, toInt(t.siteMin));
 
         return `
           <div class="card ${isConf ? 'conflict' : ''}">
@@ -1171,25 +1270,30 @@
               <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
                 <span class="badge ${isVers ? 'badge-vers' : 'badge-retour'}">${isVers ? 'Vers activité' : 'Retour activité'}</span>
                 <span class="badge badge-veh">${esc(v.name)} • ${esc(t.driver)}</span>
-                ${isVers && t.stayOnSite ? `<span class="badge badge-stay">Sur place</span>` : ''}
-                ${isConf ? `<span class="badge badge-conflict">Conflit</span>` : ''}
+                ${s.mode === 'stayReturn' ? `<span class="badge badge-stay">Attend sur place</span>` : ''}
+                ${!s.endsAtCentre ? `<span class="badge badge-stay">Reste sur place</span>` : ''}
+                ${s.fromSite ? `<span class="badge badge-stay">${isVers ? 'Départ hors centre' : 'Déjà sur place'}</span>` : ''}
+                ${isConf ? `<span class="badge badge-conflict">Conflit horaire</span>` : ''}
+                ${place ? `<span class="badge badge-conflict" style="text-transform:none;">⚠️ ${esc(place)}</span>` : ''}
               </div>
-              <div style="display:flex; gap:6px;">
-                <button class="btn btn-sm" onclick="openTripModal('${escJs(t.id)}')">✏️</button>
-                <button class="btn btn-sm btn-danger" onclick="deleteTrip('${escJs(t.id)}')">🗑️</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                ${canReturn ? `<button class="btn btn-sm" title="Saisir le retour de ce groupe" onclick="createReturnFor('${id}')">↩️ Retour</button>` : ''}
+                <button class="btn btn-sm" title="Dupliquer ce trajet" onclick="duplicateTrip('${id}')">📄</button>
+                <button class="btn btn-sm" title="Modifier" onclick="openTripModal('${id}')">✏️</button>
+                <button class="btn btn-sm btn-danger" title="Supprimer" onclick="deleteTrip('${id}')">🗑️</button>
               </div>
             </div>
-            <h3 style="margin:10px 0 2px;">${esc(t.activityName)}</h3>
-            <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')} • ${toInt(t.duration)} min / trajet</div>
+            <h3 style="margin:10px 0 2px;">${esc(t.activityName)}${t.label ? `<span class="text-muted" style="font-weight:600;"> — ${esc(t.label)}</span>` : ''}</h3>
+            <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')} • ${toInt(t.duration)} min de route${site ? ` • ${site} min sur place` : ''}</div>
             <div class="trip-times">
-              <div><div class="lbl">Départ centre</div><div class="val">${s.departCenter}</div></div>
-              <div><div class="lbl">${isVers ? 'Sur place (dépose)' : 'Sur place (embarq.)'}</div><div class="val" style="color:var(--primary);">${s.arriveSite}</div></div>
-              <div><div class="lbl">Retour centre</div><div class="val" style="color:var(--success);">${s.returnCenter}</div></div>
+              <div><div class="lbl">${s.fromSite ? (isVers ? 'Départ (hors centre)' : 'Prise en charge') : 'Départ centre'}</div><div class="val">${s.departCenter}</div></div>
+              <div><div class="lbl">${isVers ? 'Arrivée sur place' : 'Départ du site'}</div><div class="val" style="color:var(--primary);">${isVers ? s.arriveSite : s.departActivity}</div></div>
+              <div><div class="lbl">${s.endsAtCentre ? 'Retour centre' : 'Libre sur place'}</div><div class="val" style="color:var(--success);">${s.returnCenter}</div></div>
             </div>
             <div style="font-size:13px; color:#334155;">
               ${isVers
-                ? `Passagers prévus : <strong>${anim} anim.</strong> + <strong>${kids} enf.</strong> (${total} passagers)`
-                : `Aller à vide du centre → retour avec <strong>${total} passagers</strong> embarqués.`}
+                ? (total === 0 ? 'Trajet à vide (déplacement du véhicule).' : `Passagers prévus : <strong>${anim} anim.</strong> + <strong>${kids} enf.</strong> (${total} passagers)`)
+                : `${s.fromSite ? 'Véhicule déjà sur place' : 'Aller à vide du centre'} → retour avec <strong>${total} passagers</strong>.`}
             </div>
           </div>
         `;
@@ -1229,11 +1333,12 @@
             const paxTxt = isVers
               ? `${toInt(t.kidsCount)} enf. + ${toInt(t.animCount)} anim.`
               : `Retour • ${toInt(t.returnPaxCount)} pass.`;
-            const stayTxt = isVers && t.stayOnSite ? `<div class="week-trip-meta" style="color:#5b21b6; font-weight:700;">Reste sur place → ${s.departActivity}</div>` : '';
+            const stayTxt = s.mode === 'stayReturn' ? `<div class="week-trip-meta" style="color:#5b21b6; font-weight:700;">Attend sur place → ${s.departActivity}</div>`
+              : (!s.endsAtCentre ? `<div class="week-trip-meta" style="color:#5b21b6; font-weight:700;">Reste sur place</div>` : '');
             return `
               <div class="week-trip-card ${cls}" onclick="openTripModal('${escJs(t.id)}')">
                 <div class="week-trip-time">${s.departCenter} → ${s.returnCenter}</div>
-                <div class="week-trip-title">${esc(t.activityName)}${!isVers ? ', retour' : ''}</div>
+                <div class="week-trip-title">${esc(t.activityName)}${t.label ? ' — ' + esc(t.label) : ''}${!isVers ? ', retour' : ''}</div>
                 ${stayTxt}
                 <div class="week-trip-meta">${paxTxt}</div>
                 <div class="week-trip-meta" style="font-weight:700;">${esc(v.name)} • ${esc(t.driver)}</div>
@@ -1275,7 +1380,7 @@
           const left = Math.max(0, ((s.startMin - startHour * 60) / totalMin) * 100);
           const width = Math.max(3, ((s.endMin - s.startMin) / totalMin) * 100);
           const isConf = conflicts.has(t.id);
-          const cls = isConf ? 'conflict' : (t.tripType === 'vers' ? (t.stayOnSite ? 'stay' : 'vers') : 'retour');
+          const cls = isConf ? 'conflict' : (t.tripType === 'vers' ? (s.mode !== 'back' ? 'stay' : 'vers') : 'retour');
           const label = String(t.activityName ?? '').slice(0, 10);
           return `<div class="cal-block ${cls}" style="left:${left}%; width:${width}%;" title="${esc(t.activityName)} (${s.departCenter}–${s.returnCenter})" onclick="openTripModal('${escJs(t.id)}')">
             <span>${esc(label)}</span>
@@ -1364,8 +1469,7 @@
         const v = getVehicle(t.vehicleId);
         const isVers = t.tripType === 'vers';
         const stamps = t.stamps || {};
-        const step3Label = (isVers && t.stayOnSite) ? 'Fin attente' : 'Départ site';
-        const step3Planned = (isVers && t.stayOnSite) ? s.departActivity : s.arriveSite;
+        const steps = tripSteps(t, s);
         const pc = t.paxCheck || { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
         const totalChecked = toInt(pc.anim) + toInt(pc.juju) + toInt(pc.cadors) + toInt(pc.tenors) + toInt(pc.ados);
         const details = [];
@@ -1383,43 +1487,30 @@
               <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
                 <span class="badge ${isVers ? 'badge-vers' : 'badge-retour'}">${isVers ? 'Vers activité' : 'Retour activité'}</span>
                 <span class="badge badge-veh">${esc(v.name)} • ${esc(t.driver)}</span>
-                ${isVers && t.stayOnSite ? `<span class="badge badge-stay">Sur place</span>` : ''}
+                ${s.mode === 'stayReturn' ? `<span class="badge badge-stay">Attend sur place</span>` : ''}
+                ${!s.endsAtCentre ? `<span class="badge badge-stay">Reste sur place</span>` : ''}
+                ${s.fromSite ? `<span class="badge badge-stay">${isVers ? 'Départ hors centre' : 'Déjà sur place'}</span>` : ''}
               </div>
               <div style="font-size:13px; font-weight:800; color:#475569;">${s.departCenter} → ${s.returnCenter}</div>
             </div>
-            <h3 style="margin:10px 0 2px;">${esc(t.activityName)}</h3>
+            <h3 style="margin:10px 0 2px;">${esc(t.activityName)}${t.label ? `<span class="text-muted" style="font-weight:600;"> — ${esc(t.label)}</span>` : ''}</h3>
             <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')}</div>
             <div class="stamp-grid">
-              <button class="stamp-btn ${stamps.depCenter ? 'done' : ''}" onclick="stampTrip('${id}', 'depCenter')">
-                <strong>Départ centre</strong>
-                <span class="planned">Prévu : ${s.departCenter}</span>
-                <span class="real">${esc(stamps.depCenter || '—:—')}</span>
-              </button>
-              <button class="stamp-btn ${stamps.arrSite ? 'done' : ''}" onclick="stampTrip('${id}', 'arrSite')">
-                <strong>Arrivée site</strong>
-                <span class="planned">Prévu : ${s.arriveSite}</span>
-                <span class="real">${esc(stamps.arrSite || '—:—')}</span>
-              </button>
-              <button class="stamp-btn ${stamps.depSite ? 'done' : ''}" onclick="stampTrip('${id}', 'depSite')">
-                <strong>${step3Label}</strong>
-                <span class="planned">Prévu : ${step3Planned}</span>
-                <span class="real">${esc(stamps.depSite || '—:—')}</span>
-              </button>
-              <button class="stamp-btn ${stamps.arrCenter ? 'done' : ''}" onclick="stampTrip('${id}', 'arrCenter')">
-                <strong>Retour centre</strong>
-                <span class="planned">Prévu : ${s.returnCenter}</span>
-                <span class="real">${esc(stamps.arrCenter || '—:—')}</span>
-              </button>
+              ${steps.map(x => `
+              <button class="stamp-btn ${stamps[x.key] ? 'done' : ''}" onclick="stampTrip('${id}', '${x.key}')">
+                <strong>${x.label}</strong>
+                <span class="planned">Prévu : ${x.time}</span>
+                <span class="real">${esc(stamps[x.key] || '—:—')}</span>
+              </button>`).join('')}
             </div>
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:12px;">
               <div style="font-size:13px; color:#334155;">
                 <strong>Passagers (${totalChecked}) :</strong> ${paxSummary}
               </div>
-              <button class="btn btn-sm" onclick="openPaxModal('${id}')">👥 Pointer les passagers</button>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
-              <button class="btn btn-dark btn-sm" onclick="copyDriverSms('${id}')">📋 Copier SMS</button>
-              <button class="btn btn-alert btn-sm" onclick="alertDelay('${id}')">⚠️ Alerte retard</button>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button class="btn btn-sm" onclick="openPaxModal('${id}')">👥 Pointer les passagers</button>
+                <button class="btn btn-dark btn-sm" onclick="copyTripWhatsapp('${id}')">📋 Copier pour WhatsApp</button>
+              </div>
             </div>
           </div>
         `;
@@ -1434,19 +1525,56 @@
       setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    function copyDriverSms(tripId) {
+    /* Copie vers WhatsApp (à coller à la main dans la conversation) */
+    function copyText(text, okMsg) {
+      const legacy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      };
+      const done = () => msg(okMsg);
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => { legacy(); done(); });
+      else { legacy(); done(); }
+    }
+
+    function tripPaxText(t) {
+      const anim = toInt(t.animCount), kids = toInt(t.kidsCount);
+      return t.tripType === 'vers' ? `${anim} anim. + ${kids} enf.` : `${toInt(t.returnPaxCount || (anim + kids))} passagers à ramener`;
+    }
+
+    function copyTripWhatsapp(tripId) {
       const t = state.trips.find(x => x.id === tripId);
       if (!t) return;
       const s = calcTripSchedule(t);
       const v = getVehicle(t.vehicleId);
-      const msg = `${v.name} (${t.driver}) - ${t.activityName} (${t.day}) : départ prévu ${s.departCenter}, retour centre ${s.returnCenter}.`;
-      const ta = document.createElement('textarea');
-      ta.value = msg;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showDriverToast('SMS copié dans le presse-papiers !');
+      const lines = [
+        `🚐 *${v.name}* — ${t.driver}`,
+        `*${t.activityName}*${t.label ? ' (' + t.label + ')' : ''} — ${t.day} — ${t.tripType === 'vers' ? 'aller' : 'retour'}`
+      ];
+      if (t.location) lines.push(`📍 ${t.location}`);
+      tripSteps(t, s).forEach(x => lines.push(`${x.label} : ${x.time}`));
+      if (!s.endsAtCentre) lines.push('Le véhicule reste sur place.');
+      lines.push(`👥 ${tripPaxText(t)}`);
+      copyText(lines.join('\n'), 'Message copié : colle-le dans WhatsApp.');
+    }
+
+    function copyDayWhatsapp() {
+      const trips = state.trips
+        .filter(t => t.day === selectedDay)
+        .sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
+      if (!trips.length) { msg(`Aucun trajet ${selectedDay}.`); return; }
+      const lines = [`*Transports — ${selectedDay}*`, ''];
+      trips.forEach(t => {
+        const s = calcTripSchedule(t);
+        const v = getVehicle(t.vehicleId);
+        lines.push(`*${s.departCenter} → ${s.returnCenter}* ${v.name} (${t.driver})`);
+        lines.push(`${t.activityName}${t.label ? ' (' + t.label + ')' : ''} — ${t.tripType === 'vers' ? 'aller' : 'retour'}${s.endsAtCentre ? '' : ', reste sur place'} — ${tripPaxText(t)}`);
+        lines.push('');
+      });
+      copyText(lines.join('\n').trim(), 'Journée copiée : colle-la dans WhatsApp.');
     }
 
     let tempPax = { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
@@ -1575,19 +1703,59 @@
       showDriverToast('Pointage des passagers enregistré.');
     }
 
+    /* Pointage : garde-fous contre les saisies imprévues */
+    function toastUndo(text, undo) {
+      const old = document.getElementById('toast-undo');
+      if (old) old.remove();
+      const d = document.createElement('div');
+      d.id = 'toast-undo';
+      const sp = document.createElement('span');
+      sp.textContent = text;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Annuler';
+      b.onclick = () => { d.remove(); undo(); };
+      d.append(sp, b);
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 8000);
+    }
+
     function stampTrip(tripId, key) {
       const t = state.trips.find(x => x.id === tripId);
       if (!t) return;
+      const s = calcTripSchedule(t);
+      const steps = tripSteps(t, s);
+      const i = steps.findIndex(x => x.key === key);
+      if (i < 0) return;
       if (!t.stamps) t.stamps = {};
+      // 1. Les étapes se pointent dans l'ordre
+      if (i > 0 && !t.stamps[steps[i - 1].key]) { msg(`Pointe d'abord « ${steps[i - 1].label} ».`); return; }
+      // 2. Confirmation si le trajet n'est pas prévu aujourd'hui
+      const today = DAYS[(new Date().getDay() + 6) % 7];
+      if (t.day !== today && !confirm(`Ce trajet est prévu ${t.day}, or nous sommes ${today}.\n\nPointer quand même ?`)) return;
       const now = new Date();
-      t.stamps[key] = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      // 3. Confirmation avant d'écraser une heure déjà pointée
+      const prev = t.stamps[key];
+      if (prev && !confirm(`« ${steps[i].label} » est déjà pointé à ${prev}.\n\nRemplacer par ${hhmm} ?`)) return;
+      t.stamps[key] = hhmm;
       saveState();
       renderDriver();
-      if (key === 'depCenter') {
-        openPaxSelectModal(tripId);
-      } else if (key === 'depSite') {
-        openPaxModal(tripId);
-      }
+      // 4. Annulation possible pendant quelques secondes
+      toastUndo(`${steps[i].label} pointé à ${hhmm}`, () => {
+        const x = state.trips.find(y => y.id === tripId);
+        if (!x || !x.stamps) return;
+        if (prev) x.stamps[key] = prev; else delete x.stamps[key];
+        saveState();
+        document.getElementById('pax-select-modal').classList.remove('open');
+        document.getElementById('pax-modal').classList.remove('open');
+        renderDriver();
+      });
+      // Les passagers se pointent au moment où ils montent
+      const isVers = t.tripType === 'vers';
+      if (isVers && i === 0) openPaxSelectModal(tripId);
+      else if (!isVers && key === 'depSite') openPaxSelectModal(tripId);
+      else if (isVers && key === 'depSite' && s.mode === 'stayReturn') openPaxModal(tripId);
     }
 
     function csvEscape(val) {
@@ -1699,66 +1867,148 @@
     }
 
     /* MODAL TRAJET */
-    function openTripModal(tripId = '') {
-      document.getElementById('trip-modal').classList.add('open');
-      document.getElementById('trip-day').innerHTML = DAYS.map(d => `<option value="${d}">${d}</option>`).join('');
-      document.getElementById('edit-trip-id').value = tripId || '';
-      renderActTiles();
+    let timeMode = 'dep';      // heure saisie = départ ('dep') ou arrivée sur site ('arr') ; mémorisé sur l'appareil
+    try {
+      if (localStorage.getItem('slv_time_mode') === 'arr') timeMode = 'arr';
+    } catch (e) {}
+    let formVeh = { manual: false, ids: [], drivers: {} };
+    let formArrival = '09:00';
+    const fv = id => document.getElementById(id);
 
-      if (tripId) {
-        const t = state.trips.find(x => x.id === tripId);
-        if (!t) return;
-        document.getElementById('modal-title').textContent = 'Modifier le trajet';
-        setTripType(t.tripType);
-        document.getElementById('trip-activity').value = t.activityName || '';
-        document.getElementById('trip-location').value = t.location || '';
-        document.getElementById('trip-day').value = t.day;
-        document.getElementById('trip-duration').value = toInt(t.duration) || 20;
-        document.getElementById('trip-time').value = t.time || '09:00';
-        document.getElementById('trip-planned-return').value = t.plannedReturnTime || '';
-        document.getElementById('trip-stay').checked = !!t.stayOnSite;
-        document.getElementById('trip-anim').value = toInt(t.animCount);
-        document.getElementById('trip-kids').value = toInt(t.kidsCount);
-      } else {
-        document.getElementById('modal-title').textContent = 'Nouveau trajet';
-        setTripType('vers');
-        document.getElementById('trip-activity').value = '';
-        document.getElementById('trip-location').value = '';
-        document.getElementById('trip-day').value = selectedDay;
-        document.getElementById('trip-duration').value = 20;
-        document.getElementById('trip-time').value = '09:00';
-        document.getElementById('trip-planned-return').value = '12:00';
-        document.getElementById('trip-stay').checked = false;
-        document.getElementById('trip-anim').value = 1;
-        document.getElementById('trip-kids').value = 7;
-        document.getElementById('driver-vl1').value = '';
-        document.getElementById('driver-vl2').value = '';
-        document.getElementById('link-aller-select').value = '';
+    let formAllOnSite = false;
+    const samePlace = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+    // Créneau d'un véhicule pour le trajet en cours de saisie.
+    // Pour un retour, un véhicule déjà sur le lieu n'a pas de trajet à vide depuis le centre : c'est détecté tout seul.
+    function formSchedFor(f, vehId, day, editId, loc) {
+      let fromSite = f.fromSite;
+      if (f.tripType === 'retour' && !fromSite && samePlace(vehiclePlaceAt(vehId, day, timeToMin(f.time), editId), loc)) fromSite = true;
+      const sched = calcTripSchedule(fromSite === f.fromSite ? f : { ...f, fromSite });
+      const place = vehiclePlaceAt(vehId, day, sched.startMin, editId);
+      return { fromSite, sched, place, placeOk: fromSite ? !!place : !place };
+    }
+
+    function formUsesDep() {
+      return timeMode === 'dep' && !(currentTripType === 'retour' && fv('trip-from-site').checked);
+    }
+
+    // Lit le formulaire et renvoie un trajet au format enregistré (time = arrivée sur site)
+    function readForm() {
+      const tripType = currentTripType;
+      const duration = Math.max(5, toInt(fv('trip-duration').value) || 20);
+      const siteMin = Math.min(60, toInt(fv('trip-site').value));
+      const fromSite = fv('trip-from-site').checked;
+      const raw = fv('trip-time').value || '09:00';
+      const time = formUsesDep() ? minToTime(timeToMin(raw) + duration) : raw;
+      const endMode = tripType === 'vers' ? fv('trip-end').value : 'back';
+      const needsReturn = tripType === 'vers' && endMode !== 'stayReturn' && fv('trip-need-return').checked;
+      const plannedReturnTime = (tripType === 'vers' && (endMode === 'stayReturn' || needsReturn)) ? (fv('trip-planned-return').value || '') : '';
+      return { tripType, time, duration, siteMin, fromSite, endMode, needsReturn, plannedReturnTime, stayOnSite: endMode !== 'back' };
+    }
+
+    // Écrit une heure d'arrivée sur site dans le champ, selon le mode de saisie courant
+    function setFormArrival(arr) {
+      const duration = Math.max(5, toInt(fv('trip-duration').value) || 20);
+      fv('trip-time').value = formUsesDep() ? minToTime(timeToMin(arr) - duration) : arr;
+      formArrival = arr;
+    }
+
+    function setTimeMode(mode) {
+      const arr = readForm().time;
+      timeMode = mode === 'arr' ? 'arr' : 'dep';
+      try { localStorage.setItem('slv_time_mode', timeMode); } catch (e) {}
+      setFormArrival(arr);
+      updateFormPreview();
+    }
+
+    function onFromSiteChange() {
+      setFormArrival(formArrival);
+      updateFormPreview();
+    }
+
+    function openTripModal(tripId = '', preset = null) {
+      preset = preset || {};
+      let src = null;
+      const isEdit = !!tripId;
+      if (isEdit) {
+        src = state.trips.find(x => x.id === tripId);
+        if (!src) return;
+      } else if (preset.copy) {
+        src = preset.copy;
       }
+      fv('trip-modal').classList.add('open');
+      fv('trip-day').innerHTML = DAYS.map(d => `<option value="${d}">${d}</option>`).join('');
+      fv('edit-trip-id').value = isEdit ? tripId : '';
+      fv('modal-title').textContent = isEdit ? 'Modifier le trajet' : 'Nouveau trajet';
+      fv('btn-save-next').classList.toggle('hidden', isEdit);
+      renderActTiles();
+      formVeh = { manual: false, ids: [], drivers: {} };
+      fv('link-aller-select').value = '';
+
+      if (src) {
+        currentTripType = src.tripType === 'retour' ? 'retour' : 'vers';
+        fv('trip-activity').value = src.activityName || '';
+        fv('trip-label').value = src.label || '';
+        fv('trip-location').value = src.location || '';
+        fv('trip-day').value = DAYS.includes(src.day) ? src.day : selectedDay;
+        fv('trip-duration').value = toInt(src.duration) || 20;
+        fv('trip-site').value = Math.min(60, toInt(src.siteMin));
+        fv('trip-from-site').checked = !!src.fromSite;
+        fv('trip-end').value = tripEndMode(src);
+        fv('trip-need-return').checked = src.needsReturn !== undefined ? !!src.needsReturn : !!src.plannedReturnTime;
+        fv('trip-planned-return').value = src.plannedReturnTime || '';
+        fv('trip-anim').value = toInt(src.animCount);
+        fv('trip-kids').value = toInt(src.kidsCount);
+        setFormArrival(src.time || '09:00');
+        if (isEdit) formVeh = { manual: true, ids: [src.vehicleId], drivers: { [src.vehicleId]: src.driver || '' } };
+      } else {
+        currentTripType = preset.type === 'retour' ? 'retour' : 'vers';
+        fv('trip-activity').value = '';
+        fv('trip-label').value = '';
+        fv('trip-location').value = '';
+        fv('trip-day').value = DAYS.includes(preset.day) ? preset.day : selectedDay;
+        fv('trip-duration').value = 20;
+        fv('trip-site').value = 5;
+        fv('trip-from-site').checked = false;
+        fv('trip-end').value = 'back';
+        fv('trip-need-return').checked = true;
+        fv('trip-planned-return').value = '12:00';
+        fv('trip-anim').value = 1;
+        fv('trip-kids').value = 7;
+        fv('trip-time').value = preset.raw || '09:00';
+      }
+      applyTripTypeTiles();
       updateLinkReturnOptions();
       unlockActivityFields(false);
+      highlightActTile(fv('trip-activity').value);
+      if (!isEdit && preset.linkKey) {
+        fv('link-aller-select').value = preset.linkKey;
+        applyLinkedAller();
+      }
       updateFormPreview();
     }
 
     function closeTripModal() {
-      document.getElementById('trip-modal').classList.remove('open');
+      fv('trip-modal').classList.remove('open');
+    }
+
+    function applyTripTypeTiles() {
+      fv('tile-vers').className = 'type-tile' + (currentTripType === 'vers' ? ' active-vers' : '');
+      fv('tile-retour').className = 'type-tile' + (currentTripType === 'retour' ? ' active-retour' : '');
+      fv('link-return-box').classList.toggle('hidden', currentTripType !== 'retour');
     }
 
     function setTripType(type) {
-      currentTripType = type;
-      document.getElementById('tile-vers').className = 'type-tile' + (type === 'vers' ? ' active-vers' : '');
-      document.getElementById('tile-retour').className = 'type-tile' + (type === 'retour' ? ' active-retour' : '');
-      document.getElementById('link-return-box').classList.toggle('hidden', type !== 'retour');
-      document.getElementById('planned-return-wrap').classList.toggle('hidden', type !== 'vers');
-      document.getElementById('stay-wrap').classList.toggle('hidden', type !== 'vers');
-      document.getElementById('lbl-time').textContent = type === 'vers' ? "Heure d'arrivée sur site" : "Heure de prise en charge (retour)";
-      if (type === 'retour') updateLinkReturnOptions();
+      currentTripType = type === 'retour' ? 'retour' : 'vers';
+      applyTripTypeTiles();
+      setFormArrival(formArrival);
+      if (currentTripType === 'retour') updateLinkReturnOptions();
       else unlockActivityFields(false);
       updateFormPreview();
     }
 
     function renderActTiles() {
-      const container = document.getElementById('act-tiles');
+      const container = fv('act-tiles');
       container.innerHTML = state.catalog.map(c =>
         `<button type="button" class="act-tile" data-name="${esc(c.name)}" onclick="selectCatalogTile('${escJs(c.name)}')">
           <strong>${esc(c.name)}</strong>
@@ -1768,30 +2018,36 @@
     }
 
     function setDurationQuick(val) {
-      document.getElementById('trip-duration').value = val;
-      syncDurationPills();
+      fv('trip-duration').value = val;
+      onDayOrTimeChange();
+    }
+
+    function setSiteQuick(val) {
+      fv('trip-site').value = val;
       onDayOrTimeChange();
     }
 
     function onDurationInput() {
-      syncDurationPills();
       onDayOrTimeChange();
     }
 
     function syncDurationPills() {
-      const cur = toInt(document.getElementById('trip-duration').value);
-      document.querySelectorAll('.dur-pill').forEach(btn => {
+      const cur = toInt(fv('trip-duration').value);
+      document.querySelectorAll('.dur-pill[data-dur]').forEach(btn => {
         btn.classList.toggle('active', toInt(btn.dataset.dur) === cur);
+      });
+      const site = toInt(fv('trip-site').value);
+      document.querySelectorAll('.dur-pill[data-site]').forEach(btn => {
+        btn.classList.toggle('active', toInt(btn.dataset.site) === site);
       });
     }
 
     function selectCatalogTile(name) {
       const item = state.catalog.find(c => c.name === name);
       if (!item) return;
-      document.getElementById('trip-activity').value = item.name;
-      document.getElementById('trip-location').value = item.location;
-      document.getElementById('trip-duration').value = item.duration;
-      syncDurationPills();
+      fv('trip-activity').value = item.name;
+      fv('trip-location').value = item.location || '';
+      fv('trip-duration').value = toInt(item.duration) || 20;
       highlightActTile(item.name);
       updateFormPreview();
     }
@@ -1803,13 +2059,13 @@
     }
 
     function unlockActivityFields(lock) {
-      document.getElementById('act-tiles').classList.toggle('locked', lock);
-      document.getElementById('trip-activity').readOnly = lock;
+      fv('act-tiles').classList.toggle('locked', lock);
+      fv('trip-activity').readOnly = lock;
     }
 
     function updateLinkReturnOptions() {
-      const day = document.getElementById('trip-day').value;
-      const sel = document.getElementById('link-aller-select');
+      const day = fv('trip-day').value;
+      const sel = fv('link-aller-select');
       const prevVal = sel.value;
 
       const validatedKeys = new Set(
@@ -1817,14 +2073,11 @@
       );
 
       const groups = new Map();
-      state.trips.filter(t => t.day === day && t.tripType === 'vers').forEach(t => {
+      state.trips.filter(t => t.day === day && isLinkableAller(t)).forEach(t => {
         const key = t.groupKey || t.id;
         if (validatedKeys.has(key)) return;
         if (!groups.has(key)) {
-          groups.set(key, {
-            key, activityName: t.activityName, location: t.location, duration: t.duration,
-            time: t.time, plannedReturnTime: t.plannedReturnTime, anim: 0, kids: 0, vehCount: 0
-          });
+          groups.set(key, { key, activityName: t.activityName, label: t.label, time: t.time, plannedReturnTime: t.plannedReturnTime, anim: 0, kids: 0, vehCount: 0 });
         }
         const g = groups.get(key);
         g.anim += toInt(t.animCount);
@@ -1834,34 +2087,44 @@
 
       sel.innerHTML = `<option value="">-- Sélectionner un voyage aller --</option>` +
         Array.from(groups.values()).map(g =>
-          `<option value="${esc(g.key)}">${esc(g.activityName)} (${esc(g.time)}${g.plannedReturnTime ? ' → retour ' + esc(g.plannedReturnTime) : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
+          `<option value="${esc(g.key)}">${esc(g.activityName)}${g.label ? ' — ' + esc(g.label) : ''} (arrivée ${esc(g.time)}${g.plannedReturnTime ? ' → retour ' + esc(g.plannedReturnTime) : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
         ).join('');
       if (prevVal && groups.has(prevVal)) sel.value = prevVal;
     }
 
     function applyLinkedAller() {
-      const key = document.getElementById('link-aller-select').value;
+      const key = fv('link-aller-select').value;
       if (!key) {
         unlockActivityFields(false);
         return;
       }
-      const day = document.getElementById('trip-day').value;
+      const day = fv('trip-day').value;
       const allers = state.trips.filter(t => t.day === day && t.tripType === 'vers' && (t.groupKey || t.id) === key);
       if (!allers.length) return;
       const first = allers[0];
       const totalAnim = allers.reduce((acc, t) => acc + toInt(t.animCount), 0);
       const totalKids = allers.reduce((acc, t) => acc + toInt(t.kidsCount), 0);
 
-      document.getElementById('trip-activity').value = first.activityName;
-      document.getElementById('trip-location').value = first.location || '';
-      document.getElementById('trip-duration').value = toInt(first.duration) || 20;
-      if (first.plannedReturnTime) document.getElementById('trip-time').value = first.plannedReturnTime;
-      document.getElementById('trip-anim').value = totalAnim;
-      document.getElementById('trip-kids').value = totalKids;
+      fv('trip-activity').value = first.activityName || '';
+      fv('trip-label').value = first.label || '';
+      fv('trip-location').value = first.location || '';
+      fv('trip-duration').value = toInt(first.duration) || 20;
+      fv('trip-anim').value = totalAnim;
+      fv('trip-kids').value = totalKids;
+
+      fv('trip-from-site').checked = false;
+      formVeh.manual = false;
+      setFormArrival(first.plannedReturnTime || formArrival);
 
       highlightActTile(first.activityName);
       unlockActivityFields(true);
       updateFormPreview();
+      // Si tous les véhicules retenus sont déjà sur le lieu, pas de trajet à vide : on saisit l'heure de prise en charge
+      if (formAllOnSite) {
+        fv('trip-from-site').checked = true;
+        setFormArrival(formArrival);
+        updateFormPreview();
+      }
     }
 
     function onDayOrTimeChange() {
@@ -1869,106 +2132,228 @@
       updateFormPreview();
     }
 
+    function toggleFormVeh(id) {
+      if (fv('edit-trip-id').value) {
+        formVeh.ids = [id];
+      } else {
+        const i = formVeh.ids.indexOf(id);
+        if (i === -1) formVeh.ids.push(id); else formVeh.ids.splice(i, 1);
+      }
+      formVeh.manual = true;
+      updateFormPreview();
+    }
+
+    function autoFormVeh() {
+      formVeh.manual = false;
+      updateFormPreview();
+    }
+
+    function setFormDriver(id, value) {
+      formVeh.drivers[id] = value;
+    }
+
+    function shiftFormTime(delta) {
+      fv('trip-time').value = minToTime(timeToMin(fv('trip-time').value || '09:00') + toInt(Math.abs(delta)) * (delta < 0 ? -1 : 1));
+      onDayOrTimeChange();
+    }
+
+    // Cherche le plus petit décalage (en minutes, dans un sens) qui supprime tout conflit pour les véhicules choisis
+    function findFreeShift(f, day, editId, ids, dir, loc) {
+      const base = timeToMin(f.time);
+      for (let d = 1; d <= 720; d++) {
+        const tm = base + dir * d;
+        if (tm < 0 || tm > 1439) break;
+        const ff = { ...f, time: minToTime(tm) };
+        const s = calcTripSchedule(ff);
+        if (s.startMin < 0 || s.endMin > 1439) break;
+        const ok = ids.every(id => {
+          const x = formSchedFor(ff, id, day, editId, loc);
+          return x.placeOk && !vehicleConflict(id, day, x.sched, editId);
+        });
+        if (ok) return { d: dir * d, s };
+      }
+      return null;
+    }
+
+    function formDriverFor(id) {
+      const typed = formVeh.drivers[id];
+      return (typed !== undefined && String(typed).trim()) ? String(typed).trim() : getVehicle(id).defaultDriver;
+    }
+
     function updateFormPreview() {
-      const anim = toInt(document.getElementById('trip-anim').value);
-      const kids = toInt(document.getElementById('trip-kids').value);
-      const total = anim + kids;
-      const reqVehIds = getRequiredVehicleIds(total);
+      const isVers = currentTripType === 'vers';
+      const fromSite = fv('trip-from-site').checked;
+      const usesDep = formUsesDep();
+      const editId = fv('edit-trip-id').value;
+      const day = fv('trip-day').value;
+
+      // Libellés et champs visibles
+      fv('lbl-from-site').textContent = isVers
+        ? 'Le véhicule ne part pas du centre (il se trouve déjà sur un autre lieu)'
+        : 'Le véhicule est déjà sur place (pas de trajet à vide depuis le centre)';
+      fv('time-mode-wrap').classList.toggle('hidden', !isVers && fromSite);
+      fv('tm-dep').classList.toggle('active', timeMode === 'dep');
+      fv('tm-arr').classList.toggle('active', timeMode === 'arr');
+      fv('lbl-time').textContent = usesDep
+        ? (fromSite ? 'Heure de départ' : 'Heure de départ du centre')
+        : (isVers ? "Heure d'arrivée sur site" : 'Heure de prise en charge sur place');
+      fv('end-wrap').classList.toggle('hidden', !isVers);
+      const endSel = fv('trip-end').value;
+      fv('need-return-row').classList.toggle('hidden', endSel === 'stayReturn');
+      fv('planned-return-wrap').classList.toggle('hidden', endSel !== 'stayReturn' && !fv('trip-need-return').checked);
+      fv('lbl-planned').textContent = endSel === 'stayReturn'
+        ? 'Heure de départ du site avec le groupe'
+        : 'Heure prévue du retour (facultatif — préremplit la saisie du retour)';
       syncDurationPills();
 
-      const vehNames = reqVehIds.map(id => {
-        const v = getVehicle(id);
-        return `${v.name} (${v.defaultDriver})`;
-      }).join(', ');
-      const paxBar = document.getElementById('summary-pax-bar');
-      if (paxBar) {
-        paxBar.textContent = `Total : ${total} passagers (${anim} anim. + ${kids} enf.) → ${reqVehIds.length} véhicule${reqVehIds.length > 1 ? 's' : ''} : ${vehNames}`;
-      }
+      const f = readForm();
+      formArrival = f.time;
+      const sched = calcTripSchedule(f);
+      const anim = toInt(fv('trip-anim').value);
+      const kids = toInt(fv('trip-kids').value);
+      const total = anim + kids;
+      const loc = fv('trip-location').value.trim().toLowerCase();
 
-      const needVl1 = reqVehIds.includes('vl1');
-      const needVl2 = reqVehIds.includes('vl2');
-      document.getElementById('vl-drivers-box').classList.toggle('hidden', !needVl1 && !needVl2);
-      document.getElementById('vl1-wrap').classList.toggle('hidden', !needVl1);
-      document.getElementById('vl2-wrap').classList.toggle('hidden', !needVl2);
+      // État de chaque véhicule pour ce créneau
+      const info = state.fleet.map((v, i) => {
+        const x = formSchedFor(f, v.id, day, editId, loc);
+        const c = vehicleConflict(v.id, day, x.sched, editId);
+        const here = samePlace(x.place, loc);
+        let rank;
+        if (c) rank = 3;
+        else if (!x.placeOk) rank = 2;
+        else if (isVers) rank = 0;
+        else rank = here ? 0 : (x.place ? 2 : 1);   // retour : d'abord ceux déjà sur place, puis ceux du centre
+        return { v, i, c, place: x.place, placeOk: x.placeOk, onSite: x.fromSite, here, rank, next: vehicleNextStart(v.id, day, x.sched.endMin, editId) };
+      });
 
-      const day = document.getElementById('trip-day').value;
-      const editId = document.getElementById('edit-trip-id').value;
-      const tempTrip = {
-        tripType: currentTripType,
-        time: document.getElementById('trip-time').value,
-        duration: document.getElementById('trip-duration').value,
-        plannedReturnTime: document.getElementById('trip-planned-return').value,
-        stayOnSite: document.getElementById('trip-stay').checked
-      };
-      const sched = calcTripSchedule(tempTrip);
-
-      const statusHtml = state.fleet.map(v => {
-        const conflict = state.trips.find(t => {
-          if (t.day !== day || t.vehicleId !== v.id || t.id === editId) return false;
-          const s = calcTripSchedule(t);
-          return sched.startMin < s.endMin && s.startMin < sched.endMin;
-        });
-        if (conflict) {
-          const cs = calcTripSchedule(conflict);
-          return `<div class="avail-item busy">🔴 ${esc(v.name)}<br><small>Occupé → ${cs.returnCenter}</small></div>`;
+      // Choix automatique : d'abord les véhicules libres et au bon endroit, dans l'ordre de la flotte
+      if (!formVeh.manual) {
+        const ranked = info.slice().sort((a, b) => a.rank - b.rank || a.i - b.i);
+        const ids = [];
+        let rem = total;
+        for (const x of ranked) {
+          if (rem <= 0 && ids.length) break;
+          ids.push(x.v.id);
+          rem -= toInt(x.v.capacity);
         }
-        return `<div class="avail-item ok">🟢 ${esc(v.name)}<br><small>Disponible</small></div>`;
+        formVeh.ids = ids;
+      } else {
+        formVeh.ids = formVeh.ids.filter(id => state.fleet.some(v => v.id === id));
+      }
+      const chosen = info.filter(x => formVeh.ids.includes(x.v.id));
+      const capacity = chosen.reduce((sum, x) => sum + toInt(x.v.capacity), 0);
+
+      const paxBar = fv('summary-pax-bar');
+      paxBar.textContent = `Total : ${total} passagers (${anim} anim. + ${kids} enf.) → ${chosen.length} véhicule${chosen.length > 1 ? 's' : ''}, ${capacity} places`
+        + (!editId && total > capacity ? ` — ⚠️ il manque ${total - capacity} place${total - capacity > 1 ? 's' : ''}` : '');
+
+      const tiles = info.map(x => {
+        const sel = formVeh.ids.includes(x.v.id);
+        let st;
+        if (x.c) st = `Occupé ${x.c.s.departCenter}–${x.c.s.returnCenter}`;
+        else if (!isVers && x.onSite && x.here) st = 'Libre • déjà sur place';
+        else if (x.place) st = `Libre • à ${esc(x.place)}`;
+        else st = x.next !== null ? `Libre jusqu'à ${minToTime(x.next)}` : 'Disponible';
+        return `<div class="avail-item veh-tile ${x.c ? 'busy' : 'ok'} ${sel ? 'sel' : ''}" onclick="toggleFormVeh('${escJs(x.v.id)}')">${sel ? '☑' : '☐'} ${esc(x.v.name)} <small>(${toInt(x.v.capacity)} pl.)</small><br><small>${st}</small></div>`;
       }).join('');
 
-      document.getElementById('availability-box').innerHTML = `
+      // Avertissements avant validation
+      const warns = [];
+      chosen.forEach(x => {
+        if (x.c) warns.push(`${esc(x.v.name)} est déjà pris de ${x.c.s.departCenter} à ${x.c.s.returnCenter} (${esc(x.c.t.activityName)})`);
+        else if (!x.placeOk) warns.push(x.onSite ? `${esc(x.v.name)} est au centre à cette heure` : `${esc(x.v.name)} n'est pas au centre : il est resté à ${esc(x.place)}`);
+        else if (!isVers && x.onSite && loc && !x.here) warns.push(`${esc(x.v.name)} se trouve à ${esc(x.place)}, pas sur ce lieu`);
+      });
+      formAllOnSite = !isVers && chosen.length > 0 && chosen.every(x => x.onSite && x.here && !x.c);
+      let fixHtml = '';
+      if (chosen.some(x => x.c)) {
+        const before = findFreeShift(f, day, editId, formVeh.ids, -1, loc);
+        const after = findFreeShift(f, day, editId, formVeh.ids, 1, loc);
+        const btn = (r, txt) => r ? `<button type="button" class="btn btn-sm" onclick="shiftFormTime(${r.d})">${txt} : ${r.s.departCenter} → ${r.s.returnCenter}</button>` : '';
+        fixHtml = `<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">${btn(before, '⏪ Au plus tard avant')}${btn(after, '⏩ Au plus tôt après')}</div>`;
+      }
+      const warnHtml = warns.length ? `<div class="warn-box">⚠️ ${warns.join('<br>⚠️ ')}${fixHtml}</div>` : '';
+
+      let hintHtml = '';
+      if (!isVers && !fromSite) {
+        const there = chosen.filter(x => x.onSite && x.here).map(x => esc(x.v.name));
+        if (formAllOnSite) hintHtml = `<div class="hint-box">💡 Tous les véhicules choisis sont déjà sur place : coche « Le véhicule est déjà sur place » pour saisir directement l'heure de prise en charge.</div>`;
+        else if (there.length) hintHtml = `<div class="hint-box">💡 ${there.join(', ')} ${there.length > 1 ? 'sont déjà' : 'est déjà'} sur place : pas de trajet à vide pour ${there.length > 1 ? 'eux' : 'lui'}, les autres partent du centre.</div>`;
+      }
+
+      const drivers = chosen.map(x =>
+        `<div><label>Conducteur — ${esc(x.v.name)}</label><input type="text" maxlength="40" value="${esc(formVeh.drivers[x.v.id] !== undefined ? formVeh.drivers[x.v.id] : x.v.defaultDriver)}" oninput="setFormDriver('${escJs(x.v.id)}', this.value)" /></div>`
+      ).join('');
+
+      const shown = formAllOnSite && !fromSite ? { ...f, fromSite: true } : f;
+      const steps = tripSteps(shown, calcTripSchedule(shown));
+      fv('availability-box').innerHTML = `
         <div style="font-size:12px; font-weight:700;">
-          Créneau estimé : Départ <strong>${sched.departCenter}</strong> → Retour centre <strong>${sched.returnCenter}</strong>
-          • Total : <strong>${total} passagers</strong> (${reqVehIds.length} véhicule${reqVehIds.length > 1 ? 's' : ''})
-          ${currentTripType === 'vers' && tempTrip.stayOnSite && tempTrip.plannedReturnTime ? `<br><span style="color:var(--purple);">Reste sur place jusqu'à ${sched.departActivity}</span>` : ''}
+          ${steps.map(x => `${x.label} <strong>${x.time}</strong>`).join(' → ')}${sched.endsAtCentre ? '' : ' • <span style="color:var(--purple);">reste sur place</span>'}
         </div>
-        <div class="avail-grid">${statusHtml}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px;">
+          <label style="margin:0;">Véhicules ${editId ? '(un seul)' : '(touche pour ajouter ou retirer)'}</label>
+          ${formVeh.manual && !editId ? `<button type="button" class="btn btn-sm" onclick="autoFormVeh()">↺ Choix automatique</button>` : ''}
+        </div>
+        <div class="avail-grid">${tiles}</div>
+        ${warnHtml}${hintHtml}
+        ${drivers ? `<div class="grid-2 mt-3">${drivers}</div>` : ''}
       `;
     }
 
-    function saveTrip() {
-      const activityName = document.getElementById('trip-activity').value.trim();
+    function saveTrip(keepOpen) {
+      const activityName = fv('trip-activity').value.trim();
       if (!activityName) { msg('Indique une activité.'); return; }
-      const location = document.getElementById('trip-location').value.trim();
-      const day = document.getElementById('trip-day').value;
-      const duration = Math.max(5, toInt(document.getElementById('trip-duration').value) || 20);
-      const time = document.getElementById('trip-time').value || '09:00';
-      const plannedReturnTime = document.getElementById('trip-planned-return').value || '';
-      const stayOnSite = document.getElementById('trip-stay').checked;
-      let remAnim = toInt(document.getElementById('trip-anim').value);
-      let remKids = toInt(document.getElementById('trip-kids').value);
-      const linkedAllerKey = currentTripType === 'retour' ? (document.getElementById('link-aller-select').value || '') : '';
-      const editId = document.getElementById('edit-trip-id').value;
+      const f = readForm();
+      if (f.tripType === 'vers' && f.endMode === 'stayReturn' && (!f.plannedReturnTime || timeToMin(f.plannedReturnTime) <= timeToMin(f.time))) {
+        msg("Indique l'heure de départ du site (après l'arrivée)."); return;
+      }
+      const label = fv('trip-label').value.trim();
+      const location = fv('trip-location').value.trim();
+      const day = fv('trip-day').value;
+      if (!DAYS.includes(day)) return;
+      let remAnim = toInt(fv('trip-anim').value);
+      let remKids = toInt(fv('trip-kids').value);
+      const totalPax = remAnim + remKids;
+      const linkedAllerKey = f.tripType === 'retour' ? (fv('link-aller-select').value || '') : '';
+      const editId = fv('edit-trip-id').value;
+      const ids = formVeh.ids.filter(id => state.fleet.some(v => v.id === id));
+      if (!ids.length) { msg('Choisis au moins un véhicule.'); return; }
+
+      // Avertissement avant enregistrement : conflits horaires
+      const sched = calcTripSchedule(f);
+      const loc = location.toLowerCase();
+      const per = {};
+      ids.forEach(id => { per[id] = formSchedFor(f, id, day, editId, loc); });
+      const busy = ids.map(id => ({ v: getVehicle(id), c: vehicleConflict(id, day, per[id].sched, editId) })).filter(x => x.c);
+      if (busy.length && !confirm('Conflit horaire :\n' + busy.map(x => `• ${x.v.name} est déjà pris de ${x.c.s.departCenter} à ${x.c.s.returnCenter} (${x.c.t.activityName})`).join('\n') + '\n\nEnregistrer quand même ?')) return;
+
+      // Garde-fou : passagers en trop par rapport aux places
+      const capTotal = ids.reduce((sum, id) => sum + toInt(getVehicle(id).capacity), 0);
+      if (totalPax > capTotal && !confirm(`Les véhicules choisis n'offrent que ${capTotal} places pour ${totalPax} passagers.\n\nEnregistrer quand même ?`)) return;
+
+      const common = {
+        tripType: f.tripType, activityName, label, location, day,
+        time: f.time, duration: f.duration, siteMin: f.siteMin, fromSite: f.fromSite,
+        endMode: f.endMode, needsReturn: f.needsReturn, plannedReturnTime: f.plannedReturnTime, stayOnSite: f.stayOnSite
+      };
 
       if (editId) {
         const idx = state.trips.findIndex(t => t.id === editId);
         if (idx !== -1) {
           state.trips[idx] = {
-            ...state.trips[idx],
-            tripType: currentTripType, activityName, location, day, duration, time,
-            plannedReturnTime, stayOnSite, animCount: remAnim, kidsCount: remKids,
-            returnPaxCount: currentTripType === 'retour' ? (remAnim + remKids) : 0
+            ...state.trips[idx], ...common,
+            vehicleId: ids[0], driver: formDriverFor(ids[0]), fromSite: per[ids[0]].fromSite,
+            animCount: remAnim, kidsCount: remKids,
+            returnPaxCount: f.tripType === 'retour' ? totalPax : 0
           };
         }
       } else {
-        const totalPax = remAnim + remKids;
-        const reqIds = getRequiredVehicleIds(totalPax);
-        if (!reqIds.length) { msg('Aucun véhicule dans la flotte.'); return; }
-        // Garde-fou : sans cela, les passagers en trop disparaissaient sans avertissement
-        const capTotal = reqIds.reduce((sum, id) => sum + toInt(getVehicle(id).capacity), 0);
-        if (totalPax > capTotal && !confirm(`La flotte n'offre que ${capTotal} places pour ${totalPax} passagers : ${totalPax - capTotal} ne seront pas affectés à un véhicule.\n\nEnregistrer quand même ?`)) return;
         const groupKey = 'grp_' + Date.now();
-        const vl1Name = document.getElementById('driver-vl1').value.trim();
-        const vl2Name = document.getElementById('driver-vl2').value.trim();
 
-        // Allocation : 1 animateur par véhicule en priorité sur les minibus
-        const alloc = reqIds.map(id => {
-          const v = getVehicle(id);
-          let driver = v.defaultDriver;
-          if (id === 'vl1' && vl1Name) driver = vl1Name;
-          if (id === 'vl2' && vl2Name) driver = vl2Name;
-          return { vehicleId: id, driver, cap: toInt(v.capacity), anim: 0, kids: 0 };
-        });
-
+        // Répartition : 1 animateur par véhicule en priorité, puis le reste
+        const alloc = ids.map(id => ({ vehicleId: id, driver: formDriverFor(id), cap: toInt(getVehicle(id).capacity), anim: 0, kids: 0 }));
         for (const a of alloc) {
           if (remAnim > 0 && a.anim < a.cap) { a.anim += 1; remAnim -= 1; }
         }
@@ -1984,19 +2369,13 @@
             id: 't_' + Date.now() + '_' + i,
             groupKey,
             linkedAllerKey,
-            tripType: currentTripType,
-            activityName,
-            location,
-            day,
-            time,
-            duration,
-            plannedReturnTime: currentTripType === 'vers' ? plannedReturnTime : '',
-            stayOnSite: currentTripType === 'vers' ? stayOnSite : false,
+            ...common,
+            fromSite: per[a.vehicleId].fromSite,
             vehicleId: a.vehicleId,
             driver: a.driver,
             animCount: a.anim,
             kidsCount: a.kids,
-            returnPaxCount: currentTripType === 'retour' ? (a.anim + a.kids) : 0,
+            returnPaxCount: f.tripType === 'retour' ? (a.anim + a.kids) : 0,
             stamps: {},
             paxCheck: { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 }
           });
@@ -2005,33 +2384,55 @@
 
       saveState();
       selectedDay = day;
-      closeTripModal();
+      if (keepOpen && !editId) {
+        // Trajet suivant : même jour, heure proposée = fin du trajet qui vient d'être saisi
+        openTripModal('', { day, raw: sched.returnCenter });
+        fv('trip-modal').querySelector('.modal').scrollTop = 0;
+        msg('Trajet enregistré.');
+      } else {
+        closeTripModal();
+      }
       renderAll();
     }
 
     function deleteTrip(tripId) {
-      state.trips = state.trips.filter(t => t.id !== tripId);
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      if (!confirm(`Supprimer le trajet « ${t.activityName} » (${getVehicle(t.vehicleId).name}, ${calcTripSchedule(t).departCenter}) ?`)) return;
+      state.trips = state.trips.filter(x => x.id !== tripId);
       saveState();
       renderAll();
     }
 
-    function alertDelay(tripId) {
+    // Nouveau trajet prérempli à partir d'un trajet existant (tout le groupe)
+    function duplicateTrip(tripId) {
       const t = state.trips.find(x => x.id === tripId);
       if (!t) return;
-      const v = getVehicle(t.vehicleId);
-      showDriverToast(`⚠️ Alerte retard envoyée pour ${v.name} (${t.driver}) - ${t.activityName}.`);
+      const group = t.groupKey ? state.trips.filter(x => x.day === t.day && x.groupKey === t.groupKey) : [t];
+      openTripModal('', { copy: {
+        ...t,
+        animCount: group.reduce((acc, x) => acc + toInt(x.animCount), 0),
+        kidsCount: group.reduce((acc, x) => acc + toInt(x.kidsCount), 0)
+      } });
+    }
+
+    // Saisie directe du retour d'un aller
+    function createReturnFor(tripId) {
+      const t = state.trips.find(x => x.id === tripId);
+      if (!t) return;
+      openTripModal('', { type: 'retour', day: t.day, linkKey: t.groupKey || t.id });
     }
 
     function renderSettings() {
       const fleetEl = document.getElementById('fleet-list');
       if (fleetEl) {
-        fleetEl.innerHTML = state.fleet.map(v => `
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
-            <div>
-              <strong>${esc(v.name)}</strong>
-              <div class="section-sub">${esc(v.defaultDriver)} • ${toInt(v.capacity)} places</div>
-            </div>
-            <span class="badge badge-veh">${esc(v.id)}</span>
+        fleetEl.innerHTML = `<div class="fleet-row head"><span>Nom</span><span>Conducteur habituel</span><span>Places</span><span></span></div>` +
+          state.fleet.map((v, idx) => `
+          <div class="fleet-row">
+            <input type="text" maxlength="40" value="${esc(v.name)}" aria-label="Nom du véhicule" onchange="updVeh(${idx}, 'name', this.value)" />
+            <input type="text" maxlength="40" value="${esc(v.defaultDriver)}" aria-label="Conducteur habituel" onchange="updVeh(${idx}, 'defaultDriver', this.value)" />
+            <input type="number" min="1" max="60" value="${toInt(v.capacity)}" aria-label="Nombre de places" onchange="updVeh(${idx}, 'capacity', this.value)" />
+            <button class="btn btn-sm btn-danger" title="Supprimer ce véhicule" onclick="delVeh(${idx})">🗑️</button>
           </div>
         `).join('');
       }
@@ -2048,6 +2449,35 @@
           </div>
         `).join('');
       }
+    }
+
+    /* Flotte : modification directe, sans passer par un fichier */
+    function updVeh(idx, field, value) {
+      const v = state.fleet[idx];
+      if (!v) return;
+      if (field === 'capacity') v.capacity = Math.max(1, Math.min(60, toInt(value) || 1));
+      else if (field === 'name') { const n = String(value).trim(); if (!n) { renderSettings(); return; } v.name = n; }
+      else if (field === 'defaultDriver') v.defaultDriver = String(value).trim();
+      else return;
+      saveState();
+    }
+
+    function addVeh() {
+      state.fleet.push({ id: 'v_' + Date.now(), name: 'Nouveau véhicule', defaultDriver: 'Conducteur', capacity: 8 });
+      saveState();
+      renderSettings();
+    }
+
+    function delVeh(idx) {
+      const v = state.fleet[idx];
+      if (!v) return;
+      const used = state.trips.filter(t => t.vehicleId === v.id).length;
+      if (used) { msg(`Impossible : ${used} trajet${used > 1 ? 's utilisent' : ' utilise'} ce véhicule.`); return; }
+      if (state.fleet.length <= 1) { msg('Il faut garder au moins un véhicule.'); return; }
+      if (!confirm(`Supprimer le véhicule « ${v.name} » ?`)) return;
+      state.fleet.splice(idx, 1);
+      saveState();
+      renderAll();
     }
 
     function addCatalogActivity() {
@@ -2100,6 +2530,70 @@
       a.href = URL.createObjectURL(blob);
       a.download = 'sauvegarde-slv-jalt-paladru.json';
       a.click();
+    }
+
+    // Restaure une sauvegarde complète : remplace tout le planning pour tout le monde
+    function restoreData(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const d = JSON.parse(String(e.target.result || ''));
+          if (!d || !Array.isArray(d.fleet) || !Array.isArray(d.trips) || !Array.isArray(d.catalog)) throw new Error('format');
+          const fleet = d.fleet.filter(v => v && typeof v.id === 'string' && v.id && v.name);
+          const trips = d.trips.filter(t => t && typeof t.id === 'string' && t.id && DAYS.includes(t.day));
+          const catalog = d.catalog.filter(c => c && c.name);
+          if (!fleet.length) throw new Error('flotte');
+          if (!confirm(`Restaurer cette sauvegarde ?\n\nElle REMPLACE tout le planning actuel par : ${trips.length} trajet(s), ${fleet.length} véhicule(s), ${catalog.length} activité(s).\n\nLe changement est immédiat pour tous les utilisateurs.`)) return;
+          state.fleet = fleet;
+          state.catalog = catalog;
+          state.trips = trips;
+          if (d.roster && typeof d.roster === 'object') state.roster = d.roster;
+          saveState();
+          renderAll();
+          showCsvFeedback('Sauvegarde restaurée.');
+        } catch (err) {
+          showCsvFeedback('Fichier de sauvegarde illisible ou incomplet.', true);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // Nouvelle semaine : efface les heures pointées et les passagers pointés, garde les trajets
+    function resetStamps() {
+      if (!confirm('Effacer toutes les heures pointées et tous les passagers pointés de la semaine ?\n\nLes trajets sont conservés. Pense à télécharger le planning (.csv) avant si tu veux en garder la trace.')) return;
+      state.trips.forEach(t => {
+        t.stamps = {};
+        t.paxCheck = { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
+        if (t.selectedPax) t.selectedPax = [];
+      });
+      saveState();
+      renderAll();
+      showCsvFeedback('Pointages remis à zéro.');
+    }
+
+    // Planning de la semaine avec les heures réellement pointées
+    function exportTripsCsv() {
+      const safe = val => { const str = String(val ?? ''); return /^[=+\-@]/.test(str) ? "'" + str : str; };
+      const rows = [['jour', 'type', 'activite', 'precision', 'lieu', 'vehicule', 'conducteur', 'depart_prevu', 'arrivee_site_prevue', 'depart_site_prevu', 'fin_prevue', 'animateurs', 'enfants', 'depart_reel', 'arrivee_site_reelle', 'depart_site_reel', 'retour_centre_reel', 'passagers_pointes']];
+      state.trips.slice()
+        .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || calcTripSchedule(a).startMin - calcTripSchedule(b).startMin)
+        .forEach(t => {
+          const s = calcTripSchedule(t);
+          const st = t.stamps || {};
+          const pc = t.paxCheck || {};
+          const pointed = toInt(pc.anim) + toInt(pc.juju) + toInt(pc.cadors) + toInt(pc.tenors) + toInt(pc.ados);
+          rows.push([t.day, t.tripType === 'vers' ? 'aller' : 'retour', safe(t.activityName), safe(t.label), safe(t.location), safe(getVehicle(t.vehicleId).name), safe(t.driver),
+            s.departCenter, s.arriveSite, s.departActivity, s.returnCenter, toInt(t.animCount), toInt(t.kidsCount),
+            safe(st.depCenter), safe(st.arrSite), safe(st.depSite), safe(st.arrCenter), pointed]);
+        });
+      const csvContent = '\uFEFF' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'planning-transports-slv-jalt-paladru.csv';
+      a.click();
+      showCsvFeedback('Planning téléchargé.');
     }
 
     function renderAll() {
@@ -2214,7 +2708,7 @@
     async function accRole(id, role) { if (role !== 'Conducteur' && role !== 'Direction') return; const { error } = await sb.from('profiles').update({ role }).eq('id', id); if (error) return msg('Refusé : ' + error.message); msg('Rôle modifié'); }
     async function accDel(id) { if (!confirm('Retirer ce compte ? (Pense aussi à le supprimer dans Supabase : Authentication > Users.)')) return; const { error } = await sb.from('profiles').delete().eq('id', id); if (error) return msg('Refusé : ' + error.message); renderAccounts(); }
     /* verrou côté écran (le serveur applique les mêmes règles) */
-    ['openTripModal', 'saveTrip', 'deleteTrip', 'addCatalogActivity', 'removeCatalogActivity', 'importCsv', 'exportData', 'accOk', 'accRole', 'accDel'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
+    ['openTripModal', 'saveTrip', 'deleteTrip', 'duplicateTrip', 'createReturnFor', 'addCatalogActivity', 'removeCatalogActivity', 'updVeh', 'addVeh', 'delVeh', 'importCsv', 'exportData', 'exportTripsCsv', 'restoreData', 'resetStamps', 'accOk', 'accRole', 'accDel'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
     const _renderAll = renderAll; renderAll = function () { _renderAll(); renderAccounts(); };
     async function boot() {
       const err = $a('a_err');
