@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Transports" />
   <script src="config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
   <title>SLV-JALT-PALADRU • Planning Transports</title>
   <style>
     :root {
@@ -672,7 +672,7 @@
         <p style="text-align:center;margin-top:14px"><a onclick="authMode(true)">Pas encore de compte ? Demander un accès</a></p>
       </div>
       <div id="auth-signup" class="hidden">
-        <label for="s_nom">Prénom</label><input id="s_nom" autocomplete="given-name">
+        <label for="s_nom">Prénom</label><input id="s_nom" autocomplete="given-name" maxlength="40">
         <label for="s_mail">Adresse e-mail</label><input id="s_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false">
         <label for="s_mdp">Mot de passe choisi (8 caractères minimum, visible)</label><input id="s_mdp" type="text" autocapitalize="off" autocorrect="off" spellcheck="false">
         <div class="err" id="s_err"></div>
@@ -785,8 +785,8 @@
           <h3 style="margin-top:0;">Catalogue des activités</h3>
           <div id="catalog-list"></div>
           <div class="mt-3" style="display:flex; gap:8px;">
-            <input type="text" id="new-act-name" placeholder="Nom de l'activité" />
-            <input type="text" id="new-act-loc" placeholder="Lieu" />
+            <input type="text" id="new-act-name" placeholder="Nom de l'activité" maxlength="60" />
+            <input type="text" id="new-act-loc" placeholder="Lieu" maxlength="80" />
             <input type="number" id="new-act-dur" placeholder="Min" style="width:80px;" value="20" min="5" />
             <button class="btn btn-primary" onclick="addCatalogActivity()">Ajouter</button>
           </div>
@@ -847,12 +847,12 @@
       <div class="mb-3">
         <label>2. Choix de l'activité</label>
         <div id="act-tiles" class="act-tiles"></div>
-        <input type="text" id="trip-activity" placeholder="Ou saisir un nom libre..." oninput="updateFormPreview()" />
+        <input type="text" id="trip-activity" placeholder="Ou saisir un nom libre..." maxlength="60" oninput="updateFormPreview()" />
       </div>
 
       <div class="mb-3">
         <label for="trip-location">3. Lieu</label>
-        <input type="text" id="trip-location" placeholder="Ex : Écurie du Pin, Base nautique..." />
+        <input type="text" id="trip-location" placeholder="Ex : Écurie du Pin, Base nautique..." maxlength="80" />
       </div>
 
       <div class="grid-2 mb-3">
@@ -899,11 +899,11 @@
       <div id="vl-drivers-box" class="grid-2 mb-3 hidden">
         <div id="vl1-wrap" class="hidden">
           <label for="driver-vl1">Prénom conducteur VL 1</label>
-          <input type="text" id="driver-vl1" placeholder="Ex : Lucas" />
+          <input type="text" id="driver-vl1" placeholder="Ex : Lucas" maxlength="40" />
         </div>
         <div id="vl2-wrap" class="hidden">
           <label for="driver-vl2">Prénom conducteur VL 2</label>
-          <input type="text" id="driver-vl2" placeholder="Ex : Emma" />
+          <input type="text" id="driver-vl2" placeholder="Ex : Emma" maxlength="40" />
         </div>
       </div>
 
@@ -952,7 +952,7 @@
       </div>
       <input type="hidden" id="pax-select-trip-id" />
       <div style="display:flex; gap:8px; margin-bottom:14px;">
-        <input type="text" id="quick-pax-name" placeholder="Ajout rapide (prénom)..." style="flex:1;" />
+        <input type="text" id="quick-pax-name" placeholder="Ajout rapide (prénom)..." style="flex:1;" maxlength="40" />
         <select id="quick-pax-group" style="width:auto;">
           <option value="anim">Animateurs</option>
           <option value="juju">Juju</option>
@@ -969,7 +969,6 @@
 
   <script>
     const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-    const STORAGE_KEY = 'slv_jalt_paladru_v1';
 
     const DEFAULT_STATE = {
       fleet: [
@@ -1019,6 +1018,17 @@
     let calendarMode = 'day';
     let currentTripType = 'vers';
 
+    /* ====== SÉCURITÉ : toute donnée affichée passe par esc() ======
+       esc()   : texte inséré dans du HTML (contenu ou attribut entre guillemets)
+       escJs() : texte inséré dans une chaîne JS entre apostrophes, à l'intérieur d'un attribut onclick="..." */
+    const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ESC_MAP[c]);
+    }
+    function escJs(v) {
+      return esc(String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n\u2028\u2029]+/g, ' '));
+    }
+
     function toInt(val) {
       const n = parseInt(val, 10);
       return isNaN(n) || n < 0 ? 0 : n;
@@ -1035,23 +1045,12 @@
       return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.fleet) && Array.isArray(parsed.trips)) return parsed;
-        }
-      } catch (e) { console.warn(e); }
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
     function saveState() {
       clearTimeout(timer); timer = setTimeout(push, 250);
     }
 
     function getVehicle(id) {
-      return state.fleet.find(v => v.id === id) || state.fleet[0];
+      return state.fleet.find(v => v.id === id) || state.fleet[0] || { id: '', name: 'Véhicule inconnu', defaultDriver: '', capacity: 0 };
     }
 
     function calcTripSchedule(trip) {
@@ -1130,6 +1129,7 @@
     }
 
     function setDay(day, callbackName) {
+      if (!DAYS.includes(day)) return;
       selectedDay = day;
       if (callbackName && typeof window[callbackName] === 'function') window[callbackName]();
       else renderAll();
@@ -1152,7 +1152,7 @@
       const container = document.getElementById('dir-list');
 
       if (!dayTrips.length) {
-        container.innerHTML = `<div class="card text-muted" style="text-align:center;">Aucun trajet planifié pour <strong>${selectedDay}</strong>.</div>`;
+        container.innerHTML = `<div class="card text-muted" style="text-align:center;">Aucun trajet planifié pour <strong>${esc(selectedDay)}</strong>.</div>`;
         return;
       }
 
@@ -1170,17 +1170,17 @@
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
                 <span class="badge ${isVers ? 'badge-vers' : 'badge-retour'}">${isVers ? 'Vers activité' : 'Retour activité'}</span>
-                <span class="badge badge-veh">${v.name} • ${t.driver}</span>
+                <span class="badge badge-veh">${esc(v.name)} • ${esc(t.driver)}</span>
                 ${isVers && t.stayOnSite ? `<span class="badge badge-stay">Sur place</span>` : ''}
                 ${isConf ? `<span class="badge badge-conflict">Conflit</span>` : ''}
               </div>
               <div style="display:flex; gap:6px;">
-                <button class="btn btn-sm" onclick="openTripModal('${t.id}')">✏️</button>
-                <button class="btn btn-sm btn-danger" onclick="deleteTrip('${t.id}')">🗑️</button>
+                <button class="btn btn-sm" onclick="openTripModal('${escJs(t.id)}')">✏️</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteTrip('${escJs(t.id)}')">🗑️</button>
               </div>
             </div>
-            <h3 style="margin:10px 0 2px;">${t.activityName}</h3>
-            <div class="section-sub">📍 ${t.location || 'Lieu non précisé'} • ${toInt(t.duration)} min / trajet</div>
+            <h3 style="margin:10px 0 2px;">${esc(t.activityName)}</h3>
+            <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')} • ${toInt(t.duration)} min / trajet</div>
             <div class="trip-times">
               <div><div class="lbl">Départ centre</div><div class="val">${s.departCenter}</div></div>
               <div><div class="lbl">${isVers ? 'Sur place (dépose)' : 'Sur place (embarq.)'}</div><div class="val" style="color:var(--primary);">${s.arriveSite}</div></div>
@@ -1209,7 +1209,7 @@
       if (vehFilterEl) {
         const prevVeh = vehFilterEl.value || 'ALL';
         vehFilterEl.innerHTML = `<option value="ALL">Tous les véhicules</option>` +
-          state.fleet.map(v => `<option value="${v.id}" ${v.id === prevVeh ? 'selected' : ''}>${v.name} (${v.defaultDriver})</option>`).join('');
+          state.fleet.map(v => `<option value="${esc(v.id)}" ${v.id === prevVeh ? 'selected' : ''}>${esc(v.name)} (${esc(v.defaultDriver)})</option>`).join('');
       }
       const selectedVehId = vehFilterEl ? vehFilterEl.value : 'ALL';
 
@@ -1231,12 +1231,12 @@
               : `Retour • ${toInt(t.returnPaxCount)} pass.`;
             const stayTxt = isVers && t.stayOnSite ? `<div class="week-trip-meta" style="color:#5b21b6; font-weight:700;">Reste sur place → ${s.departActivity}</div>` : '';
             return `
-              <div class="week-trip-card ${cls}" onclick="openTripModal('${t.id}')">
+              <div class="week-trip-card ${cls}" onclick="openTripModal('${escJs(t.id)}')">
                 <div class="week-trip-time">${s.departCenter} → ${s.returnCenter}</div>
-                <div class="week-trip-title">${t.activityName}${!isVers ? ', retour' : ''}</div>
+                <div class="week-trip-title">${esc(t.activityName)}${!isVers ? ', retour' : ''}</div>
                 ${stayTxt}
                 <div class="week-trip-meta">${paxTxt}</div>
-                <div class="week-trip-meta" style="font-weight:700;">${v.name} • ${t.driver}</div>
+                <div class="week-trip-meta" style="font-weight:700;">${esc(v.name)} • ${esc(t.driver)}</div>
               </div>
             `;
           }).join('') : `<div style="font-size:12px; color:var(--muted); text-align:center; padding:12px 0;">Rien</div>`;
@@ -1276,15 +1276,15 @@
           const width = Math.max(3, ((s.endMin - s.startMin) / totalMin) * 100);
           const isConf = conflicts.has(t.id);
           const cls = isConf ? 'conflict' : (t.tripType === 'vers' ? (t.stayOnSite ? 'stay' : 'vers') : 'retour');
-          const label = t.activityName.slice(0, 10);
-          return `<div class="cal-block ${cls}" style="left:${left}%; width:${width}%;" title="${t.activityName} (${s.departCenter}–${s.returnCenter})" onclick="openTripModal('${t.id}')">
-            <span>${label}</span>
+          const label = String(t.activityName ?? '').slice(0, 10);
+          return `<div class="cal-block ${cls}" style="left:${left}%; width:${width}%;" title="${esc(t.activityName)} (${s.departCenter}–${s.returnCenter})" onclick="openTripModal('${escJs(t.id)}')">
+            <span>${esc(label)}</span>
             <span>${s.departCenter}</span>
           </div>`;
         }).join('');
         return `
           <div class="cal-row">
-            <div class="cal-veh-cell">${v.name}<small>${v.defaultDriver}</small></div>
+            <div class="cal-veh-cell">${esc(v.name)}<small>${esc(v.defaultDriver)}</small></div>
             <div class="cal-track">${blocks}</div>
           </div>
         `;
@@ -1297,7 +1297,6 @@
         const key = t.groupKey || t.id;
         if (seenGroup.has(key)) return;
         seenGroup.add(key);
-        const s = calcTripSchedule(t);
         const linkedRet = dayTrips.find(r => r.tripType === 'retour' && r.linkedAllerKey === key);
         const endStr = linkedRet ? linkedRet.time : t.plannedReturnTime;
         if (!endStr) return;
@@ -1318,7 +1317,8 @@
       const actBarsHtml = actGroups.map(a => {
         const left = Math.max(0, ((a.startM - startHour * 60) / totalMin) * 100);
         const width = Math.max(2, ((a.endM - a.startM) / totalMin) * 100);
-        return `<div class="cal-act-bar" style="left:${left}%; width:${width}%; top:${6 + a.lane * 28}px;" title="${a.name} (${minToTime(a.startM)}–${minToTime(a.endM)})">${a.name} (${minToTime(a.startM)}–${minToTime(a.endM)})</div>`;
+        const txt = `${esc(a.name)} (${minToTime(a.startM)}–${minToTime(a.endM)})`;
+        return `<div class="cal-act-bar" style="left:${left}%; width:${width}%; top:${6 + a.lane * 28}px;" title="${txt}">${txt}</div>`;
       }).join('');
 
       document.getElementById('cal-container').innerHTML = `
@@ -1340,8 +1340,8 @@
 
     function renderDriver() {
       const sel = document.getElementById('driver-veh-select');
-      const prev = sel.value || state.fleet[0].id;
-      sel.innerHTML = state.fleet.map(v => `<option value="${v.id}" ${v.id === prev ? 'selected' : ''}>${v.defaultDriver} (${v.name})</option>`).join('');
+      const prev = sel.value || (state.fleet[0] ? state.fleet[0].id : '');
+      sel.innerHTML = state.fleet.map(v => `<option value="${esc(v.id)}" ${v.id === prev ? 'selected' : ''}>${esc(v.defaultDriver)} (${esc(v.name)})</option>`).join('');
       const vehId = sel.value;
 
       const daySel = document.getElementById('driver-day-select');
@@ -1355,7 +1355,7 @@
 
       const list = document.getElementById('driver-list');
       if (!trips.length) {
-        list.innerHTML = `<div class="card text-muted" style="text-align:center;">Aucune course pour ce conducteur le <strong>${selectedDay}</strong>.</div>`;
+        list.innerHTML = `<div class="card text-muted" style="text-align:center;">Aucune course pour ce conducteur le <strong>${esc(selectedDay)}</strong>.</div>`;
         return;
       }
 
@@ -1369,56 +1369,57 @@
         const pc = t.paxCheck || { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
         const totalChecked = toInt(pc.anim) + toInt(pc.juju) + toInt(pc.cadors) + toInt(pc.tenors) + toInt(pc.ados);
         const details = [];
-        if (toInt(pc.anim)) details.push(`${pc.anim} anim.`);
-        if (toInt(pc.juju)) details.push(`${pc.juju} juju`);
-        if (toInt(pc.cadors)) details.push(`${pc.cadors} cadors`);
-        if (toInt(pc.tenors)) details.push(`${pc.tenors} ténors`);
-        if (toInt(pc.ados)) details.push(`${pc.ados} ados`);
+        if (toInt(pc.anim)) details.push(`${toInt(pc.anim)} anim.`);
+        if (toInt(pc.juju)) details.push(`${toInt(pc.juju)} juju`);
+        if (toInt(pc.cadors)) details.push(`${toInt(pc.cadors)} cadors`);
+        if (toInt(pc.tenors)) details.push(`${toInt(pc.tenors)} ténors`);
+        if (toInt(pc.ados)) details.push(`${toInt(pc.ados)} ados`);
         const paxSummary = details.length ? details.join(', ') : 'Aucun pointé';
+        const id = escJs(t.id);
 
         return `
           <div class="card">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
               <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
                 <span class="badge ${isVers ? 'badge-vers' : 'badge-retour'}">${isVers ? 'Vers activité' : 'Retour activité'}</span>
-                <span class="badge badge-veh">${v.name} • ${t.driver}</span>
+                <span class="badge badge-veh">${esc(v.name)} • ${esc(t.driver)}</span>
                 ${isVers && t.stayOnSite ? `<span class="badge badge-stay">Sur place</span>` : ''}
               </div>
               <div style="font-size:13px; font-weight:800; color:#475569;">${s.departCenter} → ${s.returnCenter}</div>
             </div>
-            <h3 style="margin:10px 0 2px;">${t.activityName}</h3>
-            <div class="section-sub">📍 ${t.location || 'Lieu non précisé'}</div>
+            <h3 style="margin:10px 0 2px;">${esc(t.activityName)}</h3>
+            <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')}</div>
             <div class="stamp-grid">
-              <button class="stamp-btn ${stamps.depCenter ? 'done' : ''}" onclick="stampTrip('${t.id}', 'depCenter')">
+              <button class="stamp-btn ${stamps.depCenter ? 'done' : ''}" onclick="stampTrip('${id}', 'depCenter')">
                 <strong>Départ centre</strong>
                 <span class="planned">Prévu : ${s.departCenter}</span>
-                <span class="real">${stamps.depCenter || '—:—'}</span>
+                <span class="real">${esc(stamps.depCenter || '—:—')}</span>
               </button>
-              <button class="stamp-btn ${stamps.arrSite ? 'done' : ''}" onclick="stampTrip('${t.id}', 'arrSite')">
+              <button class="stamp-btn ${stamps.arrSite ? 'done' : ''}" onclick="stampTrip('${id}', 'arrSite')">
                 <strong>Arrivée site</strong>
                 <span class="planned">Prévu : ${s.arriveSite}</span>
-                <span class="real">${stamps.arrSite || '—:—'}</span>
+                <span class="real">${esc(stamps.arrSite || '—:—')}</span>
               </button>
-              <button class="stamp-btn ${stamps.depSite ? 'done' : ''}" onclick="stampTrip('${t.id}', 'depSite')">
+              <button class="stamp-btn ${stamps.depSite ? 'done' : ''}" onclick="stampTrip('${id}', 'depSite')">
                 <strong>${step3Label}</strong>
                 <span class="planned">Prévu : ${step3Planned}</span>
-                <span class="real">${stamps.depSite || '—:—'}</span>
+                <span class="real">${esc(stamps.depSite || '—:—')}</span>
               </button>
-              <button class="stamp-btn ${stamps.arrCenter ? 'done' : ''}" onclick="stampTrip('${t.id}', 'arrCenter')">
+              <button class="stamp-btn ${stamps.arrCenter ? 'done' : ''}" onclick="stampTrip('${id}', 'arrCenter')">
                 <strong>Retour centre</strong>
                 <span class="planned">Prévu : ${s.returnCenter}</span>
-                <span class="real">${stamps.arrCenter || '—:—'}</span>
+                <span class="real">${esc(stamps.arrCenter || '—:—')}</span>
               </button>
             </div>
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:12px;">
               <div style="font-size:13px; color:#334155;">
                 <strong>Passagers (${totalChecked}) :</strong> ${paxSummary}
               </div>
-              <button class="btn btn-sm" onclick="openPaxModal('${t.id}')">👥 Pointer les passagers</button>
+              <button class="btn btn-sm" onclick="openPaxModal('${id}')">👥 Pointer les passagers</button>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
-              <button class="btn btn-dark btn-sm" onclick="copyDriverSms('${t.id}')">📋 Copier SMS</button>
-              <button class="btn btn-alert btn-sm" onclick="alertDelay('${t.id}')">⚠️ Alerte retard</button>
+              <button class="btn btn-dark btn-sm" onclick="copyDriverSms('${id}')">📋 Copier SMS</button>
+              <button class="btn btn-alert btn-sm" onclick="alertDelay('${id}')">⚠️ Alerte retard</button>
             </div>
           </div>
         `;
@@ -1458,7 +1459,7 @@
     ];
 
     function ensureRoster() {
-      if (!state.roster) {
+      if (!state.roster || typeof state.roster !== 'object') {
         state.roster = JSON.parse(JSON.stringify(DEFAULT_STATE.roster));
       }
     }
@@ -1482,12 +1483,11 @@
     function renderPaxSelectGroups(trip) {
       const selectedSet = new Set(trip.selectedPax || []);
       document.getElementById('pax-select-groups').innerHTML = PAX_GROUPS.map(g => {
-        const names = state.roster[g.key] || [];
+        const names = Array.isArray(state.roster[g.key]) ? state.roster[g.key] : [];
         const chips = names.map(name => {
           const token = `${g.key}:${name}`;
           const isSel = selectedSet.has(token);
-          const safeToken = token.replace(/'/g, "\\'");
-          return `<button type="button" class="pax-chip ${isSel ? 'selected' : ''}" onclick="togglePaxChip('${safeToken}')">${isSel ? '✓' : '◦'} ${name}</button>`;
+          return `<button type="button" class="pax-chip ${isSel ? 'selected' : ''}" onclick="togglePaxChip('${escJs(token)}')">${isSel ? '✓' : '◦'} ${esc(name)}</button>`;
         }).join('');
         return `
           <div>
@@ -1510,8 +1510,8 @@
       // Synchronise les compteurs de pointage avec la sélection
       const counts = { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
       t.selectedPax.forEach(item => {
-        const grp = item.split(':')[0];
-        if (counts[grp] !== undefined) counts[grp] += 1;
+        const grp = String(item).split(':')[0];
+        if (Object.prototype.hasOwnProperty.call(counts, grp)) counts[grp] += 1;
       });
       t.paxCheck = counts;
       saveState();
@@ -1523,8 +1523,8 @@
       const nameInput = document.getElementById('quick-pax-name');
       const name = nameInput.value.trim();
       const grp = document.getElementById('quick-pax-group').value;
-      if (!name) return;
-      if (!state.roster[grp]) state.roster[grp] = [];
+      if (!name || !PAX_GROUPS.some(g => g.key === grp)) return;
+      if (!Array.isArray(state.roster[grp])) state.roster[grp] = [];
       if (!state.roster[grp].includes(name)) state.roster[grp].push(name);
       nameInput.value = '';
       saveState();
@@ -1698,12 +1698,6 @@
       reader.readAsText(file, 'utf-8');
     }
 
-    function resetDemoData() {
-      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-      saveState();
-      renderAll();
-    }
-
     /* MODAL TRAJET */
     function openTripModal(tripId = '') {
       document.getElementById('trip-modal').classList.add('open');
@@ -1766,9 +1760,9 @@
     function renderActTiles() {
       const container = document.getElementById('act-tiles');
       container.innerHTML = state.catalog.map(c =>
-        `<button type="button" class="act-tile" data-name="${c.name}" onclick="selectCatalogTile('${c.name.replace(/'/g, "\\'")}')">
-          <strong>${c.name}</strong>
-          <small>${toInt(c.duration)} min • ${c.location || 'À définir'}</small>
+        `<button type="button" class="act-tile" data-name="${esc(c.name)}" onclick="selectCatalogTile('${escJs(c.name)}')">
+          <strong>${esc(c.name)}</strong>
+          <small>${toInt(c.duration)} min • ${esc(c.location || 'À définir')}</small>
         </button>`
       ).join('');
     }
@@ -1840,7 +1834,7 @@
 
       sel.innerHTML = `<option value="">-- Sélectionner un voyage aller --</option>` +
         Array.from(groups.values()).map(g =>
-          `<option value="${g.key}">${g.activityName} (${g.time}${g.plannedReturnTime ? ' → retour ' + g.plannedReturnTime : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
+          `<option value="${esc(g.key)}">${esc(g.activityName)} (${esc(g.time)}${g.plannedReturnTime ? ' → retour ' + esc(g.plannedReturnTime) : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
         ).join('');
       if (prevVal && groups.has(prevVal)) sel.value = prevVal;
     }
@@ -1916,9 +1910,9 @@
         });
         if (conflict) {
           const cs = calcTripSchedule(conflict);
-          return `<div class="avail-item busy">🔴 ${v.name}<br><small>Occupé → ${cs.returnCenter}</small></div>`;
+          return `<div class="avail-item busy">🔴 ${esc(v.name)}<br><small>Occupé → ${cs.returnCenter}</small></div>`;
         }
-        return `<div class="avail-item ok">🟢 ${v.name}<br><small>Disponible</small></div>`;
+        return `<div class="avail-item ok">🟢 ${esc(v.name)}<br><small>Disponible</small></div>`;
       }).join('');
 
       document.getElementById('availability-box').innerHTML = `
@@ -1933,7 +1927,7 @@
 
     function saveTrip() {
       const activityName = document.getElementById('trip-activity').value.trim();
-      if (!activityName) return;
+      if (!activityName) { msg('Indique une activité.'); return; }
       const location = document.getElementById('trip-location').value.trim();
       const day = document.getElementById('trip-day').value;
       const duration = Math.max(5, toInt(document.getElementById('trip-duration').value) || 20);
@@ -1958,6 +1952,10 @@
       } else {
         const totalPax = remAnim + remKids;
         const reqIds = getRequiredVehicleIds(totalPax);
+        if (!reqIds.length) { msg('Aucun véhicule dans la flotte.'); return; }
+        // Garde-fou : sans cela, les passagers en trop disparaissaient sans avertissement
+        const capTotal = reqIds.reduce((sum, id) => sum + toInt(getVehicle(id).capacity), 0);
+        if (totalPax > capTotal && !confirm(`La flotte n'offre que ${capTotal} places pour ${totalPax} passagers : ${totalPax - capTotal} ne seront pas affectés à un véhicule.\n\nEnregistrer quand même ?`)) return;
         const groupKey = 'grp_' + Date.now();
         const vl1Name = document.getElementById('driver-vl1').value.trim();
         const vl2Name = document.getElementById('driver-vl2').value.trim();
@@ -2027,13 +2025,13 @@
     function renderSettings() {
       const fleetEl = document.getElementById('fleet-list');
       if (fleetEl) {
-        fleetEl.innerHTML = state.fleet.map((v, idx) => `
+        fleetEl.innerHTML = state.fleet.map(v => `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
             <div>
-              <strong>${v.name}</strong>
-              <div class="section-sub">${v.defaultDriver} • ${toInt(v.capacity)} places</div>
+              <strong>${esc(v.name)}</strong>
+              <div class="section-sub">${esc(v.defaultDriver)} • ${toInt(v.capacity)} places</div>
             </div>
-            <span class="badge badge-veh">${v.id}</span>
+            <span class="badge badge-veh">${esc(v.id)}</span>
           </div>
         `).join('');
       }
@@ -2043,8 +2041,8 @@
         catEl.innerHTML = state.catalog.map((c, idx) => `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
             <div>
-              <strong>${c.name}</strong>
-              <div class="section-sub">📍 ${c.location || 'À définir'} • ${toInt(c.duration)} min</div>
+              <strong>${esc(c.name)}</strong>
+              <div class="section-sub">📍 ${esc(c.location || 'À définir')} • ${toInt(c.duration)} min</div>
             </div>
             <button class="btn btn-sm btn-danger" onclick="removeCatalogActivity(${idx})">🗑️</button>
           </div>
@@ -2058,6 +2056,8 @@
       const durEl = document.getElementById('new-act-dur');
       const name = (nameEl.value || '').trim();
       if (!name) return;
+      // Le nom sert d'identifiant en base : deux activités de même nom s'écraseraient
+      if (state.catalog.some(c => String(c.name).toLowerCase() === name.toLowerCase())) { msg('Cette activité existe déjà dans le catalogue.'); return; }
       state.catalog.push({
         name,
         location: (locEl.value || '').trim(),
@@ -2137,8 +2137,10 @@
     }
     function upArr(a, id, d, del) { const i = a.findIndex(x => x.id === id); if (del) { if (i >= 0) a.splice(i, 1); } else if (i >= 0) a[i] = d; else a.push(d); }
     function setRec(c, id, data, del) {
-      if (c === 'trips') upArr(state.trips, id, data, del);
-      else if (c === 'fleet') upArr(state.fleet, id, data, del);
+      // Une ligne mal formée en base ne doit pas faire planter l'affichage des autres utilisateurs
+      if (!del && (!data || typeof data !== 'object')) return;
+      if (c === 'trips') upArr(state.trips, id, del ? null : { ...data, id }, del);
+      else if (c === 'fleet') upArr(state.fleet, id, del ? null : { ...data, id }, del);
       else if (c === 'catalog') { const i = state.catalog.findIndex(a => a.name === id); if (del) { if (i >= 0) state.catalog.splice(i, 1); } else if (i >= 0) state.catalog[i] = data; else state.catalog.push(data); }
       else if (c === 'cfg' && id === 'roster' && !del) state.roster = data;
       if (del) delete snap[c + '|' + id]; else snap[c + '|' + id] = JSON.stringify(data);
@@ -2150,8 +2152,9 @@
     }
     setInterval(tryRender, 1500);
     async function charger(uid) {
-      const { data: ps } = await sb.from('profiles').select('*');
-      ME = (ps || []).find(p => p.id === uid) || null;
+      // On ne lit que son propre profil (auparavant : tous les profils, e-mails compris)
+      const { data: moi } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+      ME = moi || null;
       if (!ME) return 'absent'; if (!ME.ok) { ME = null; return 'attente'; }
       snap = {}; let from = 0, n = 0;
       for (;;) {
@@ -2169,7 +2172,10 @@
           setRec(r.coll, r.id, del ? null : r.data, del); pendingRender = true; tryRender();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, async p => {
-          if (p.new && p.new.id === ME.id && (p.new.role !== ME.role || !p.new.ok)) { location.reload(); return; }
+          if (!ME) return;
+          const retire = p.eventType === 'DELETE' && p.old && p.old.id === ME.id;
+          const change = p.new && p.new.id === ME.id && (p.new.role !== ME.role || !p.new.ok);
+          if (retire || change) { location.reload(); return; }
           if (isDir()) renderAccounts();
         }).subscribe();
       return 'ok';
@@ -2190,7 +2196,7 @@
       entrer();
     }
     async function demande() {
-      const nom = $a('s_nom').value.trim(), m = $a('s_mail').value.trim().toLowerCase(), p = $a('s_mdp').value, err = $a('s_err'); err.textContent = '';
+      const nom = $a('s_nom').value.trim().slice(0, 40), m = $a('s_mail').value.trim().toLowerCase(), p = $a('s_mdp').value, err = $a('s_err'); err.textContent = '';
       if (!nom) { err.textContent = 'Indique ton prénom.'; return; } if (!/^\S+@\S+\.\S+$/.test(m)) { err.textContent = 'Adresse e-mail invalide.'; return; } if (p.length < 8) { err.textContent = 'Mot de passe : 8 caractères minimum.'; return; }
       const { error } = await sb.auth.signUp({ email: m, password: p, options: { data: { nom } } });
       if (error) { err.textContent = /already|registered/i.test(error.message) ? 'Cette adresse a déjà un compte.' : 'Erreur : ' + error.message; return; }
@@ -2201,14 +2207,14 @@
       const el = $a('accounts-card'); if (!el || !isDir()) return;
       const { data } = await sb.from('profiles').select('*').order('created_at'); const L = (data || []).slice().sort((a, b) => a.ok - b.ok);
       el.innerHTML = '<h3 style="margin-top:0;">👤 Comptes</h3><div class="section-sub mb-3">Autorise les demandes d’accès et choisis le rôle : <strong>Direction</strong> (tout gérer) ou <strong>Conducteur</strong> (consulter les trajets et pointer).</div>' +
-        (L.map(p => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:1;min-width:160px"><strong>${p.nom}</strong><div class="section-sub">${p.email}${p.ok ? '' : ' · <b style="color:var(--retour)">en attente</b>'}</div></div>` +
-          (p.id === ME.id ? '<span class="section-sub">(vous)</span>' : `${p.ok ? '' : `<button class="btn btn-success" onclick="accOk('${p.id}')">Autoriser</button>`}<select onchange="accRole('${p.id}',this.value)"><option ${p.role === 'Conducteur' ? 'selected' : ''}>Conducteur</option><option ${p.role === 'Direction' ? 'selected' : ''}>Direction</option></select><button class="btn btn-danger" onclick="accDel('${p.id}')">Retirer</button>`) + '</div>').join('') || '');
+        (L.map(p => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:1;min-width:160px"><strong>${esc(p.nom)}</strong><div class="section-sub">${esc(p.email)}${p.ok ? '' : ' · <b style="color:var(--retour)">en attente</b>'}</div></div>` +
+          (p.id === ME.id ? '<span class="section-sub">(vous)</span>' : `${p.ok ? '' : `<button class="btn btn-success" onclick="accOk('${escJs(p.id)}')">Autoriser</button>`}<select onchange="accRole('${escJs(p.id)}',this.value)"><option ${p.role === 'Conducteur' ? 'selected' : ''}>Conducteur</option><option ${p.role === 'Direction' ? 'selected' : ''}>Direction</option></select><button class="btn btn-danger" onclick="accDel('${escJs(p.id)}')">Retirer</button>`) + '</div>').join('') || '');
     }
-    async function accOk(id) { await sb.from('profiles').update({ ok: true }).eq('id', id); renderAccounts(); msg('Compte autorisé'); }
-    async function accRole(id, role) { await sb.from('profiles').update({ role }).eq('id', id); msg('Rôle modifié'); }
-    async function accDel(id) { if (!confirm('Retirer ce compte ? (Pense aussi à le supprimer dans Supabase : Authentication > Users.)')) return; await sb.from('profiles').delete().eq('id', id); renderAccounts(); }
+    async function accOk(id) { const { error } = await sb.from('profiles').update({ ok: true }).eq('id', id); if (error) return msg('Refusé : ' + error.message); renderAccounts(); msg('Compte autorisé'); }
+    async function accRole(id, role) { if (role !== 'Conducteur' && role !== 'Direction') return; const { error } = await sb.from('profiles').update({ role }).eq('id', id); if (error) return msg('Refusé : ' + error.message); msg('Rôle modifié'); }
+    async function accDel(id) { if (!confirm('Retirer ce compte ? (Pense aussi à le supprimer dans Supabase : Authentication > Users.)')) return; const { error } = await sb.from('profiles').delete().eq('id', id); if (error) return msg('Refusé : ' + error.message); renderAccounts(); }
     /* verrou côté écran (le serveur applique les mêmes règles) */
-    ['openTripModal', 'saveTrip', 'deleteTrip', 'addCatalogActivity', 'removeCatalogActivity', 'importCsv', 'exportData'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
+    ['openTripModal', 'saveTrip', 'deleteTrip', 'addCatalogActivity', 'removeCatalogActivity', 'importCsv', 'exportData', 'accOk', 'accRole', 'accDel'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
     const _renderAll = renderAll; renderAll = function () { _renderAll(); renderAccounts(); };
     async function boot() {
       const err = $a('a_err');
