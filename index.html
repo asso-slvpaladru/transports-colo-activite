@@ -653,6 +653,12 @@
     .check-row input { width: auto; }
     .fleet-row { display: grid; grid-template-columns: 1.2fr 1.2fr 70px auto; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); align-items: center; }
     .fleet-row.head { font-size: 11px; font-weight: 700; color: var(--muted); border-bottom: none; padding-bottom: 0; }
+    .fleet-item { border-bottom: 1px solid var(--border); padding: 4px 0 8px; }
+    .fleet-item .fleet-row { border-bottom: none; }
+    .fleet-acc { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .fleet-acc select { flex: 1; padding: 6px 8px; font-size: 13px; }
+    .roster-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; padding: 4px 6px 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .roster-chip button { border: none; background: var(--danger-soft); color: var(--danger); border-radius: 999px; width: 22px; height: 22px; font-weight: 800; cursor: pointer; line-height: 1; }
     #toast-undo { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 12px; z-index: 410; font-weight: 600; max-width: 92%; display: flex; gap: 12px; align-items: center; }
     #toast-undo button { background: #fff; color: #0f172a; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; cursor: pointer; }
 
@@ -723,6 +729,8 @@
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
           <button class="btn" onclick="copyDayWhatsapp()">📋 Copier la journée (WhatsApp)</button>
+          <button class="btn" onclick="openCopyModal()">📑 Copier vers un autre jour</button>
+          <button class="btn btn-danger" onclick="clearDay()">🗑️ Vider la journée</button>
           <button class="btn btn-primary" onclick="openTripModal()">＋ Nouveau trajet</button>
         </div>
       </div>
@@ -796,6 +804,7 @@
           <h3 style="margin-top:0;">Flotte de véhicules</h3>
           <div id="fleet-list"></div>
           <button class="btn btn-sm mt-3" onclick="addVeh()">＋ Ajouter un véhicule</button>
+          <div class="section-sub mt-3">Un conducteur ne voit que le ou les véhicules attribués à son compte. S'il n'en a aucun, il voit les véhicules sans compte attribué.</div>
         </div>
 
         <div class="card">
@@ -807,6 +816,23 @@
             <input type="number" id="new-act-dur" placeholder="Min" style="width:80px;" value="20" min="5" />
             <button class="btn btn-primary" onclick="addCatalogActivity()">Ajouter</button>
           </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Prénoms par groupe</h3>
+        <div class="section-sub mb-3">Liste proposée aux conducteurs pour pointer les passagers.</div>
+        <div id="roster-list"></div>
+        <div class="mt-3" style="display:flex; flex-wrap:wrap; gap:8px;">
+          <input type="text" id="roster-new-name" placeholder="Prénom (plusieurs possibles, séparés par des virgules)" maxlength="200" style="flex:1; min-width:200px;" />
+          <select id="roster-new-group" style="width:auto;">
+            <option value="anim">Animateurs</option>
+            <option value="juju">Juju</option>
+            <option value="cadors">Cadors</option>
+            <option value="tenors">Ténors</option>
+            <option value="ados">Ados</option>
+          </select>
+          <button class="btn btn-primary" onclick="addRosterName()">Ajouter</button>
         </div>
       </div>
 
@@ -961,6 +987,28 @@
         <button class="btn" onclick="closeTripModal()">Annuler</button>
         <button class="btn btn-primary" style="flex:1;" onclick="saveTrip()">✅ Valider</button>
         <button id="btn-save-next" class="btn btn-success" style="flex:1;" onclick="saveTrip(true)">✅ Valider + trajet suivant</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL COPIE D'UNE JOURNÉE -->
+  <div id="copy-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 class="modal-title">📑 Copier la journée</h2>
+        <button class="btn btn-sm" onclick="closeCopyModal()">✕</button>
+      </div>
+      <div id="copy-sub" class="section-sub mb-3"></div>
+      <label>Vers quel(s) jour(s) ?</label>
+      <div id="copy-days" class="pax-chips"></div>
+      <label class="check-row mb-3">
+        <input type="checkbox" id="copy-replace" />
+        <span>Remplacer les trajets déjà présents ces jours-là</span>
+      </label>
+      <div class="section-sub mb-3">Les trajets sont copiés sans les heures pointées ni les passagers pointés.</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="closeCopyModal()">Annuler</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="doCopyDay()">📑 Copier</button>
       </div>
     </div>
   </div>
@@ -1445,9 +1493,14 @@
 
     function renderDriver() {
       const sel = document.getElementById('driver-veh-select');
-      const prev = sel.value || (state.fleet[0] ? state.fleet[0].id : '');
-      sel.innerHTML = state.fleet.map(v => `<option value="${esc(v.id)}" ${v.id === prev ? 'selected' : ''}>${esc(v.defaultDriver)} (${esc(v.name)})</option>`).join('');
+      const fleet = driverFleet();
+      const prev = fleet.some(v => v.id === sel.value) ? sel.value : (fleet[0] ? fleet[0].id : '');
+      sel.innerHTML = fleet.map(v => `<option value="${esc(v.id)}" ${v.id === prev ? 'selected' : ''}>${esc(v.defaultDriver)} (${esc(v.name)})</option>`).join('');
       const vehId = sel.value;
+      if (!fleet.length) {
+        document.getElementById('driver-list').innerHTML = `<div class="card text-muted" style="text-align:center;">Aucun véhicule ne t'est attribué pour l'instant. Demande à la direction de relier ton compte à ton véhicule.</div>`;
+        return;
+      }
 
       const daySel = document.getElementById('driver-day-select');
       if (daySel) {
@@ -1515,6 +1568,18 @@
           </div>
         `;
       }).join('');
+    }
+
+    // Véhicules qu'un utilisateur peut ouvrir dans l'interface conducteur.
+    // La direction voit tout ; un conducteur voit ceux attribués à son compte, sinon ceux sans compte attribué.
+    function driverFleet() {
+      if (!ME || isDir()) return state.fleet;
+      const mine = state.fleet.filter(v => v.driverUid === ME.id);
+      return mine.length ? mine : state.fleet.filter(v => !v.driverUid);
+    }
+
+    function canDrive(vehId) {
+      return driverFleet().some(v => v.id === vehId);
     }
 
     function showDriverToast(msg) {
@@ -1595,7 +1660,7 @@
     function openPaxSelectModal(tripId) {
       ensureRoster();
       const t = state.trips.find(x => x.id === tripId);
-      if (!t) return;
+      if (!t || !canDrive(t.vehicleId)) return;
       document.getElementById('pax-select-trip-id').value = tripId;
       document.getElementById('pax-select-sub').textContent = `${t.activityName} • ${t.driver}`;
       if (!Array.isArray(t.selectedPax)) t.selectedPax = [];
@@ -1663,7 +1728,7 @@
 
     function openPaxModal(tripId) {
       const t = state.trips.find(x => x.id === tripId);
-      if (!t) return;
+      if (!t || !canDrive(t.vehicleId)) return;
       document.getElementById('pax-trip-id').value = tripId;
       tempPax = { ...(t.paxCheck || { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 }) };
       renderPaxCounters();
@@ -1723,6 +1788,7 @@
     function stampTrip(tripId, key) {
       const t = state.trips.find(x => x.id === tripId);
       if (!t) return;
+      if (!canDrive(t.vehicleId)) { msg("Ce véhicule n'est pas attribué à ton compte."); return; }
       const s = calcTripSchedule(t);
       const steps = tripSteps(t, s);
       const i = steps.findIndex(x => x.key === key);
@@ -1837,6 +1903,10 @@
               showCsvFeedback('Aucun véhicule valide trouvé dans le fichier.', true);
               return;
             }
+            newFleet.forEach(v => {
+              const old = state.fleet.find(o => o.id === v.id);
+              if (old && old.driverUid) v.driverUid = old.driverUid;
+            });
             state.fleet = newFleet;
             saveState();
             renderAll();
@@ -2428,13 +2498,37 @@
       if (fleetEl) {
         fleetEl.innerHTML = `<div class="fleet-row head"><span>Nom</span><span>Conducteur habituel</span><span>Places</span><span></span></div>` +
           state.fleet.map((v, idx) => `
-          <div class="fleet-row">
-            <input type="text" maxlength="40" value="${esc(v.name)}" aria-label="Nom du véhicule" onchange="updVeh(${idx}, 'name', this.value)" />
-            <input type="text" maxlength="40" value="${esc(v.defaultDriver)}" aria-label="Conducteur habituel" onchange="updVeh(${idx}, 'defaultDriver', this.value)" />
-            <input type="number" min="1" max="60" value="${toInt(v.capacity)}" aria-label="Nombre de places" onchange="updVeh(${idx}, 'capacity', this.value)" />
-            <button class="btn btn-sm btn-danger" title="Supprimer ce véhicule" onclick="delVeh(${idx})">🗑️</button>
+          <div class="fleet-item">
+            <div class="fleet-row">
+              <input type="text" maxlength="40" value="${esc(v.name)}" aria-label="Nom du véhicule" onchange="updVeh(${idx}, 'name', this.value)" />
+              <input type="text" maxlength="40" value="${esc(v.defaultDriver)}" aria-label="Conducteur habituel" onchange="updVeh(${idx}, 'defaultDriver', this.value)" />
+              <input type="number" min="1" max="60" value="${toInt(v.capacity)}" aria-label="Nombre de places" onchange="updVeh(${idx}, 'capacity', this.value)" />
+              <button class="btn btn-sm btn-danger" title="Supprimer ce véhicule" onclick="delVeh(${idx})">🗑️</button>
+            </div>
+            <div class="fleet-acc">
+              <span>Compte du conducteur</span>
+              <select aria-label="Compte du conducteur" onchange="updVeh(${idx}, 'driverUid', this.value)">
+                <option value="">— Aucun compte attribué —</option>
+                ${accountsCache.map(p => `<option value="${esc(p.id)}" ${p.id === v.driverUid ? 'selected' : ''}>${esc(p.nom)} (${esc(p.role)})</option>`).join('')}
+                ${v.driverUid && !accountsCache.some(p => p.id === v.driverUid) ? `<option value="${esc(v.driverUid)}" selected>(compte introuvable)</option>` : ''}
+              </select>
+            </div>
           </div>
         `).join('');
+      }
+
+      const rosterEl = document.getElementById('roster-list');
+      if (rosterEl) {
+        ensureRoster();
+        rosterEl.innerHTML = PAX_GROUPS.map(g => {
+          const names = (Array.isArray(state.roster[g.key]) ? state.roster[g.key] : []).slice().sort((a, b) => String(a).localeCompare(String(b), 'fr'));
+          const chips = names.map(n => `<span class="roster-chip">${esc(n)}<button type="button" title="Retirer" onclick="delRosterName('${g.key}', '${escJs(n)}')">✕</button></span>`).join('');
+          return `
+            <div>
+              <span class="pax-group-badge grp-${g.key}">${g.label} (${names.length})</span>
+              <div class="pax-chips">${chips || '<small class="text-muted">Aucun prénom</small>'}</div>
+            </div>`;
+        }).join('');
       }
 
       const catEl = document.getElementById('catalog-list');
@@ -2458,6 +2552,7 @@
       if (field === 'capacity') v.capacity = Math.max(1, Math.min(60, toInt(value) || 1));
       else if (field === 'name') { const n = String(value).trim(); if (!n) { renderSettings(); return; } v.name = n; }
       else if (field === 'defaultDriver') v.defaultDriver = String(value).trim();
+      else if (field === 'driverUid') { if (value) v.driverUid = String(value); else delete v.driverUid; }
       else return;
       saveState();
     }
@@ -2596,6 +2691,111 @@
       showCsvFeedback('Planning téléchargé.');
     }
 
+    /* Prénoms par groupe (direction) */
+    function addRosterName() {
+      ensureRoster();
+      const input = document.getElementById('roster-new-name');
+      const grp = document.getElementById('roster-new-group').value;
+      if (!PAX_GROUPS.some(g => g.key === grp)) return;
+      if (!Array.isArray(state.roster[grp])) state.roster[grp] = [];
+      const list = state.roster[grp];
+      let added = 0;
+      input.value.split(/[,;\n]/).map(s => s.trim().slice(0, 40)).filter(Boolean).forEach(name => {
+        if (list.some(n => String(n).toLowerCase() === name.toLowerCase())) return;
+        list.push(name);
+        added++;
+      });
+      if (!added) { msg('Aucun nouveau prénom à ajouter.'); return; }
+      input.value = '';
+      saveState();
+      renderSettings();
+    }
+
+    function delRosterName(grp, name) {
+      ensureRoster();
+      if (!Array.isArray(state.roster[grp])) return;
+      const i = state.roster[grp].indexOf(name);
+      if (i === -1) return;
+      if (!confirm(`Retirer « ${name} » de la liste ?`)) return;
+      state.roster[grp].splice(i, 1);
+      saveState();
+      renderSettings();
+    }
+
+    /* Copier ou vider une journée (direction) */
+    let copyTargets = [];
+
+    function openCopyModal() {
+      const n = state.trips.filter(t => t.day === selectedDay).length;
+      if (!n) { msg(`Aucun trajet à copier ${selectedDay}.`); return; }
+      copyTargets = [];
+      document.getElementById('copy-sub').textContent = `${n} trajet${n > 1 ? 's' : ''} de ${selectedDay} à copier.`;
+      document.getElementById('copy-replace').checked = false;
+      renderCopyDays();
+      document.getElementById('copy-modal').classList.add('open');
+    }
+
+    function closeCopyModal() {
+      document.getElementById('copy-modal').classList.remove('open');
+    }
+
+    function renderCopyDays() {
+      document.getElementById('copy-days').innerHTML = DAYS.filter(d => d !== selectedDay).map(d => {
+        const n = state.trips.filter(t => t.day === d).length;
+        const sel = copyTargets.includes(d);
+        return `<button type="button" class="pax-chip ${sel ? 'selected' : ''}" onclick="toggleCopyDay('${d}')">${sel ? '✓' : '◦'} ${d}${n ? ` (${n} déjà)` : ''}</button>`;
+      }).join('');
+    }
+
+    function toggleCopyDay(day) {
+      if (!DAYS.includes(day) || day === selectedDay) return;
+      const i = copyTargets.indexOf(day);
+      if (i === -1) copyTargets.push(day); else copyTargets.splice(i, 1);
+      renderCopyDays();
+    }
+
+    function doCopyDay() {
+      if (!copyTargets.length) { msg('Choisis au moins un jour.'); return; }
+      const src = state.trips.filter(t => t.day === selectedDay);
+      if (!src.length) return;
+      const replace = document.getElementById('copy-replace').checked;
+      const existing = state.trips.filter(t => copyTargets.includes(t.day)).length;
+      if (replace && existing && !confirm(`Remplacer les ${existing} trajet${existing > 1 ? 's' : ''} déjà présent${existing > 1 ? 's' : ''} (${copyTargets.join(', ')}) ?\n\nLeurs heures pointées seront perdues.`)) return;
+      const stamp = Date.now();
+      copyTargets.forEach((day, di) => {
+        if (replace) state.trips = state.trips.filter(t => t.day !== day);
+        // Les liens aller/retour sont refaits entre les copies
+        const keys = {};
+        const mapKey = k => keys[k] || (keys[k] = `grp_${stamp}_${di}_${Object.keys(keys).length}`);
+        src.forEach((t, i) => {
+          const c = JSON.parse(JSON.stringify(t));
+          c.id = `t_${stamp}_${di}_${i}`;
+          c.day = day;
+          c.groupKey = mapKey(t.groupKey || t.id);
+          c.linkedAllerKey = t.linkedAllerKey ? mapKey(t.linkedAllerKey) : '';
+          c.stamps = {};
+          c.paxCheck = { anim: 0, juju: 0, cadors: 0, tenors: 0, ados: 0 };
+          delete c.selectedPax;
+          state.trips.push(c);
+        });
+      });
+      const done = copyTargets.join(', ');
+      saveState();
+      closeCopyModal();
+      renderAll();
+      msg(`Journée copiée vers : ${done}.`);
+    }
+
+    function clearDay() {
+      const n = state.trips.filter(t => t.day === selectedDay).length;
+      if (!n) { msg(`Aucun trajet ${selectedDay}.`); return; }
+      if (!confirm(`Supprimer les ${n} trajet${n > 1 ? 's' : ''} de ${selectedDay} ?\n\nLeurs heures pointées seront perdues. Cette action est immédiate pour tous les utilisateurs.`)) return;
+      state.trips = state.trips.filter(t => t.day !== selectedDay);
+      saveState();
+      renderAll();
+      msg(`${selectedDay} vidé.`);
+    }
+
     function renderAll() {
       renderDirection();
       renderCalendar();
@@ -2607,7 +2807,7 @@
     /* ====== COMPTES, DROITS ET BASE PARTAGÉE (Supabase) ====== */
     const CFG = window.TRANSPORT_CONFIG || {};
     const sb = (window.supabase && CFG.url && !CFG.url.includes('VOTRE')) ? supabase.createClient(CFG.url, CFG.key) : null;
-    var ME = null, snap = {}, timer = null, canal = null, pendingRender = false;
+    var ME = null, snap = {}, timer = null, canal = null, pendingRender = false, accountsCache = [];
     const isDir = () => !!ME && ME.role === 'Direction';
     const $a = id => document.getElementById(id);
     function msg(t) { const d = document.createElement('div'); d.id = 'toast-g'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
@@ -2700,6 +2900,8 @@
     async function renderAccounts() {
       const el = $a('accounts-card'); if (!el || !isDir()) return;
       const { data } = await sb.from('profiles').select('*').order('created_at'); const L = (data || []).slice().sort((a, b) => a.ok - b.ok);
+      const cache = (data || []).filter(p => p.ok).map(p => ({ id: p.id, nom: p.nom, role: p.role }));
+      if (JSON.stringify(cache) !== JSON.stringify(accountsCache)) { accountsCache = cache; renderSettings(); }
       el.innerHTML = '<h3 style="margin-top:0;">👤 Comptes</h3><div class="section-sub mb-3">Autorise les demandes d’accès et choisis le rôle : <strong>Direction</strong> (tout gérer) ou <strong>Conducteur</strong> (consulter les trajets et pointer).</div>' +
         (L.map(p => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:1;min-width:160px"><strong>${esc(p.nom)}</strong><div class="section-sub">${esc(p.email)}${p.ok ? '' : ' · <b style="color:var(--retour)">en attente</b>'}</div></div>` +
           (p.id === ME.id ? '<span class="section-sub">(vous)</span>' : `${p.ok ? '' : `<button class="btn btn-success" onclick="accOk('${escJs(p.id)}')">Autoriser</button>`}<select onchange="accRole('${escJs(p.id)}',this.value)"><option ${p.role === 'Conducteur' ? 'selected' : ''}>Conducteur</option><option ${p.role === 'Direction' ? 'selected' : ''}>Direction</option></select><button class="btn btn-danger" onclick="accDel('${escJs(p.id)}')">Retirer</button>`) + '</div>').join('') || '');
@@ -2708,7 +2910,7 @@
     async function accRole(id, role) { if (role !== 'Conducteur' && role !== 'Direction') return; const { error } = await sb.from('profiles').update({ role }).eq('id', id); if (error) return msg('Refusé : ' + error.message); msg('Rôle modifié'); }
     async function accDel(id) { if (!confirm('Retirer ce compte ? (Pense aussi à le supprimer dans Supabase : Authentication > Users.)')) return; const { error } = await sb.from('profiles').delete().eq('id', id); if (error) return msg('Refusé : ' + error.message); renderAccounts(); }
     /* verrou côté écran (le serveur applique les mêmes règles) */
-    ['openTripModal', 'saveTrip', 'deleteTrip', 'duplicateTrip', 'createReturnFor', 'addCatalogActivity', 'removeCatalogActivity', 'updVeh', 'addVeh', 'delVeh', 'importCsv', 'exportData', 'exportTripsCsv', 'restoreData', 'resetStamps', 'accOk', 'accRole', 'accDel'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
+    ['openTripModal', 'saveTrip', 'deleteTrip', 'duplicateTrip', 'createReturnFor', 'addCatalogActivity', 'removeCatalogActivity', 'updVeh', 'addVeh', 'delVeh', 'addRosterName', 'delRosterName', 'openCopyModal', 'doCopyDay', 'clearDay', 'importCsv', 'exportData', 'exportTripsCsv', 'restoreData', 'resetStamps', 'accOk', 'accRole', 'accDel'].forEach(n => { const f = window[n]; window[n] = function () { if (!isDir()) return; return f.apply(this, arguments); }; });
     const _renderAll = renderAll; renderAll = function () { _renderAll(); renderAccounts(); };
     async function boot() {
       const err = $a('a_err');
