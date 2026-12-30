@@ -365,6 +365,8 @@
     }
     .week-trip-card:hover { transform: translateY(-1px); }
     .week-trip-card.retour { background: #fef3c7; border-color: #fde68a; }
+    .week-trip-card.stay { background: #ede9fe; border-color: #ddd6fe; }
+    .week-trip-card.stay .week-trip-time { color: #5b21b6; }
     .week-trip-card.conflict { background: #fee2e2; border-color: #fecaca; }
     .week-trip-time { font-weight: 800; font-size: 12px; color: #0f4c81; }
     .week-trip-card.retour .week-trip-time { color: #92400e; }
@@ -660,6 +662,22 @@
     .roster-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; padding: 4px 6px 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
     .roster-chip button { border: none; background: var(--danger-soft); color: var(--danger); border-radius: 999px; width: 22px; height: 22px; font-weight: 800; cursor: pointer; line-height: 1; }
     #toast-undo { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 12px; z-index: 410; font-weight: 600; max-width: 92%; display: flex; gap: 12px; align-items: center; }
+    #print-area { display: none; }
+    @media print {
+      @page { size: A4 landscape; margin: 12mm; }
+      body.printing { background: #fff; }
+      body.printing > *:not(#print-area) { display: none !important; }
+      body.printing #print-area { display: block; }
+      .print-page { break-after: page; font-size: 12px; color: #000; }
+      .print-page:last-child { break-after: auto; }
+      .print-page h2 { margin: 0 0 2px; font-size: 18px; }
+      .print-page .ps { color: #444; margin-bottom: 10px; }
+      .print-page table { width: 100%; border-collapse: collapse; }
+      .print-page th, .print-page td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; }
+      .print-page th { background: #e5e7eb; }
+      .print-page tr.pd td { background: #dbeafe; font-weight: 800; }
+      .print-page tr { break-inside: avoid; }
+    }
     #toast-undo button { background: #fff; color: #0f172a; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; cursor: pointer; }
 
     .hidden { display: none !important; }
@@ -729,6 +747,7 @@
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
           <button class="btn" onclick="copyDayWhatsapp()">📋 Copier la journée (WhatsApp)</button>
+          <button class="btn" onclick="printWeekByDriver()">📄 Semaine par conducteur (PDF)</button>
           <button class="btn" onclick="openCopyModal()">📑 Copier vers un autre jour</button>
           <button class="btn btn-danger" onclick="clearDay()">🗑️ Vider la journée</button>
           <button class="btn btn-primary" onclick="openTripModal()">＋ Nouveau trajet</button>
@@ -773,6 +792,7 @@
           <h1 class="section-title">🚐 Interface Conducteur</h1>
           <div class="section-sub">Horodatage réel et pointage des passagers</div>
         </div>
+        <button class="btn" onclick="printWeekByDriver()">📄 Ma semaine (PDF)</button>
       </div>
       <div class="card">
         <div class="grid-2">
@@ -864,6 +884,9 @@
     </section>
   </main>
 
+  <!-- Zone d'impression (planning de la semaine par conducteur) -->
+  <div id="print-area"></div>
+
   <!-- MODAL TRAJET -->
   <div id="trip-modal" class="modal-backdrop">
     <div class="modal">
@@ -888,7 +911,7 @@
         <select id="link-aller-select" onchange="applyLinkedAller()">
           <option value="">-- Sélectionner un voyage aller --</option>
         </select>
-        <div class="section-sub mt-2">En sélectionnant un aller non validé, les champs et les tuiles sont remplis et verrouillés automatiquement.</div>
+        <div class="section-sub mt-2">Les champs sont remplis d'après l'aller choisi. Un aller d'un jour précédent peut être choisi (sortie sur plusieurs jours). Retour relié par erreur : ouvre ce retour avec ✏️ et choisis « Aucun voyage aller ».</div>
       </div>
 
       <div class="mb-3">
@@ -961,9 +984,15 @@
           <input type="checkbox" id="trip-need-return" checked onchange="onDayOrTimeChange()" />
           <span>Un trajet retour sera à saisir pour ce groupe</span>
         </label>
-        <div id="planned-return-wrap" class="mt-2">
-          <label id="lbl-planned" for="trip-planned-return">Heure prévue du retour</label>
-          <input type="time" id="trip-planned-return" value="12:00" oninput="onDayOrTimeChange()" />
+        <div id="planned-return-wrap" class="grid-2 mt-2">
+          <div>
+            <label id="lbl-planned" for="trip-planned-return">Heure prévue du retour</label>
+            <input type="time" id="trip-planned-return" value="12:00" oninput="onDayOrTimeChange()" />
+          </div>
+          <div id="return-day-wrap">
+            <label for="trip-return-day">Jour du retour</label>
+            <select id="trip-return-day" onchange="onDayOrTimeChange()"></select>
+          </div>
         </div>
       </div>
 
@@ -987,6 +1016,7 @@
         <button class="btn" onclick="closeTripModal()">Annuler</button>
         <button class="btn btn-primary" style="flex:1;" onclick="saveTrip()">✅ Valider</button>
         <button id="btn-save-next" class="btn btn-success" style="flex:1;" onclick="saveTrip(true)">✅ Valider + trajet suivant</button>
+        <button id="btn-save-return" class="btn btn-success" style="flex:1;" onclick="saveTrip('retour')">↩️ Valider + saisir le retour</button>
       </div>
     </div>
   </div>
@@ -1291,7 +1321,7 @@
         .filter(t => t.day === selectedDay)
         .sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
       const conflicts = detectConflicts(selectedDay);
-      const linked = new Set(dayTrips.filter(t => t.tripType === 'retour' && t.linkedAllerKey).map(t => t.linkedAllerKey));
+      const linked = new Set(state.trips.filter(t => t.tripType === 'retour' && t.linkedAllerKey).map(t => t.linkedAllerKey));
       const container = document.getElementById('dir-list');
 
       if (!dayTrips.length) {
@@ -1321,6 +1351,7 @@
                 ${s.mode === 'stayReturn' ? `<span class="badge badge-stay">Attend sur place</span>` : ''}
                 ${!s.endsAtCentre ? `<span class="badge badge-stay">Reste sur place</span>` : ''}
                 ${s.fromSite ? `<span class="badge badge-stay">${isVers ? 'Départ hors centre' : 'Déjà sur place'}</span>` : ''}
+                ${!isVers && t.linkedAllerKey ? `<span class="badge badge-veh">🔗 Aller relié</span>` : ''}
                 ${isConf ? `<span class="badge badge-conflict">Conflit horaire</span>` : ''}
                 ${place ? `<span class="badge badge-conflict" style="text-transform:none;">⚠️ ${esc(place)}</span>` : ''}
               </div>
@@ -1332,7 +1363,7 @@
               </div>
             </div>
             <h3 style="margin:10px 0 2px;">${esc(t.activityName)}${t.label ? `<span class="text-muted" style="font-weight:600;"> — ${esc(t.label)}</span>` : ''}</h3>
-            <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')} • ${toInt(t.duration)} min de route${site ? ` • ${site} min sur place` : ''}</div>
+            <div class="section-sub">📍 ${esc(t.location || 'Lieu non précisé')} • ${toInt(t.duration)} min de route${site ? ` • ${site} min sur place` : ''}${isVers && t.plannedReturnDay ? ` • retour prévu ${esc(t.plannedReturnDay)}` : ''}</div>
             <div class="trip-times">
               <div><div class="lbl">${s.fromSite ? (isVers ? 'Départ (hors centre)' : 'Prise en charge') : 'Départ centre'}</div><div class="val">${s.departCenter}</div></div>
               <div><div class="lbl">${isVers ? 'Arrivée sur place' : 'Départ du site'}</div><div class="val" style="color:var(--primary);">${isVers ? s.arriveSite : s.departActivity}</div></div>
@@ -1377,7 +1408,7 @@
             const v = getVehicle(t.vehicleId);
             const isVers = t.tripType === 'vers';
             const isConf = conflicts.has(t.id);
-            const cls = isConf ? 'conflict' : (isVers ? '' : 'retour');
+            const cls = isConf ? 'conflict' : (isVers ? (s.mode !== 'back' ? 'stay' : '') : 'retour');
             const paxTxt = isVers
               ? `${toInt(t.kidsCount)} enf. + ${toInt(t.animCount)} anim.`
               : `Retour • ${toInt(t.returnPaxCount)} pass.`;
@@ -1443,21 +1474,48 @@
         `;
       }).join('');
 
-      // Frise séparée "Sur activité" avec empilement automatique
+      // Frise séparée "Sur activité" avec empilement automatique.
+      // Un groupe est "sur activité" de son arrivée jusqu'à son retour : retour relié, sinon retour de même activité
+      // saisi sans être relié, sinon heure prévue. Le retour peut être un autre jour (sortie sur plusieurs jours).
+      const dIdx = DAYS.indexOf(selectedDay);
+      const norm = x => String(x || '').trim().toLowerCase();
+      const retours = state.trips.filter(t => t.tripType === 'retour');
+      const usedLoose = new Set();
       const actGroups = [];
       const seenGroup = new Set();
-      dayTrips.filter(t => t.tripType === 'vers').forEach(t => {
-        const key = t.groupKey || t.id;
-        if (seenGroup.has(key)) return;
-        seenGroup.add(key);
-        const linkedRet = dayTrips.find(r => r.tripType === 'retour' && r.linkedAllerKey === key);
-        const endStr = linkedRet ? linkedRet.time : t.plannedReturnTime;
-        if (!endStr) return;
-        const startM = timeToMin(t.time);
-        const endM = timeToMin(endStr);
-        if (endM <= startM) return;
-        actGroups.push({ name: t.activityName, startM, endM });
-      });
+      state.trips.filter(t => t.tripType === 'vers')
+        .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || timeToMin(a.time) - timeToMin(b.time))
+        .forEach(t => {
+          const key = t.groupKey || t.id;
+          if (seenGroup.has(key)) return;
+          seenGroup.add(key);
+          const sIdx = DAYS.indexOf(t.day);
+          if (sIdx < 0) return;
+          const startM = timeToMin(t.time);
+          let ret = retours.find(r => r.linkedAllerKey === key);
+          if (!ret && tripEndMode(t) !== 'stayReturn') {
+            ret = retours
+              .filter(r => !r.linkedAllerKey && !usedLoose.has(r.groupKey || r.id) && norm(r.activityName) === norm(t.activityName) && norm(r.label) === norm(t.label))
+              .map(r => ({ r, i: DAYS.indexOf(r.day), m: timeToMin(r.time) }))
+              .filter(x => x.i > sIdx || (x.i === sIdx && x.m > startM))
+              .sort((a, b) => a.i - b.i || a.m - b.m)
+              .map(x => x.r)[0];
+            if (ret) usedLoose.add(ret.groupKey || ret.id);
+          }
+          let eIdx, endM;
+          if (ret) { eIdx = DAYS.indexOf(ret.day); endM = timeToMin(ret.time); }
+          else if (t.plannedReturnTime) { eIdx = DAYS.includes(t.plannedReturnDay) ? DAYS.indexOf(t.plannedReturnDay) : sIdx; endM = timeToMin(t.plannedReturnTime); }
+          else return;
+          if (eIdx < sIdx || dIdx < sIdx || dIdx > eIdx) return;
+          const from = dIdx === sIdx ? startM : startHour * 60;
+          const to = dIdx === eIdx ? endM : endHour * 60;
+          if (to <= from) return;
+          actGroups.push({
+            name: String(t.activityName || '') + (t.label ? ' — ' + t.label : ''),
+            startM: from, endM: to,
+            pre: dIdx !== sIdx ? '… ' : '', post: dIdx !== eIdx ? ' …' : ''
+          });
+        });
       actGroups.sort((a, b) => a.startM - b.startM);
       const lanes = [];
       actGroups.forEach(a => {
@@ -1470,7 +1528,7 @@
       const actBarsHtml = actGroups.map(a => {
         const left = Math.max(0, ((a.startM - startHour * 60) / totalMin) * 100);
         const width = Math.max(2, ((a.endM - a.startM) / totalMin) * 100);
-        const txt = `${esc(a.name)} (${minToTime(a.startM)}–${minToTime(a.endM)})`;
+        const txt = `${a.pre}${esc(a.name)} (${minToTime(a.startM)}–${minToTime(a.endM)})${a.post}`;
         return `<div class="cal-act-bar" style="left:${left}%; width:${width}%; top:${6 + a.lane * 28}px;" title="${txt}">${txt}</div>`;
       }).join('');
 
@@ -1769,20 +1827,27 @@
     }
 
     /* Pointage : garde-fous contre les saisies imprévues */
-    function toastUndo(text, undo) {
+    function toastActions(text, actions, ms = 8000) {
       const old = document.getElementById('toast-undo');
       if (old) old.remove();
       const d = document.createElement('div');
       d.id = 'toast-undo';
       const sp = document.createElement('span');
       sp.textContent = text;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = 'Annuler';
-      b.onclick = () => { d.remove(); undo(); };
-      d.append(sp, b);
+      d.append(sp);
+      actions.forEach(a => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = a.label;
+        b.onclick = () => { d.remove(); a.fn(); };
+        d.append(b);
+      });
       document.body.appendChild(d);
-      setTimeout(() => d.remove(), 8000);
+      setTimeout(() => d.remove(), ms);
+    }
+
+    function toastUndo(text, undo) {
+      toastActions(text, [{ label: 'Annuler', fn: undo }]);
     }
 
     function stampTrip(tripId, key) {
@@ -1973,7 +2038,9 @@
       const endMode = tripType === 'vers' ? fv('trip-end').value : 'back';
       const needsReturn = tripType === 'vers' && endMode !== 'stayReturn' && fv('trip-need-return').checked;
       const plannedReturnTime = (tripType === 'vers' && (endMode === 'stayReturn' || needsReturn)) ? (fv('trip-planned-return').value || '') : '';
-      return { tripType, time, duration, siteMin, fromSite, endMode, needsReturn, plannedReturnTime, stayOnSite: endMode !== 'back' };
+      const rd = fv('trip-return-day').value;
+      const plannedReturnDay = (needsReturn && DAYS.includes(rd) && rd !== fv('trip-day').value) ? rd : '';
+      return { tripType, time, duration, siteMin, fromSite, endMode, needsReturn, plannedReturnTime, plannedReturnDay, stayOnSite: endMode !== 'back' };
     }
 
     // Écrit une heure d'arrivée sur site dans le champ, selon le mode de saisie courant
@@ -2008,6 +2075,7 @@
       }
       fv('trip-modal').classList.add('open');
       fv('trip-day').innerHTML = DAYS.map(d => `<option value="${d}">${d}</option>`).join('');
+      fv('trip-return-day').innerHTML = `<option value="">Le même jour</option>` + DAYS.map(d => `<option value="${d}">${d}</option>`).join('');
       fv('edit-trip-id').value = isEdit ? tripId : '';
       fv('modal-title').textContent = isEdit ? 'Modifier le trajet' : 'Nouveau trajet';
       fv('btn-save-next').classList.toggle('hidden', isEdit);
@@ -2027,6 +2095,7 @@
         fv('trip-end').value = tripEndMode(src);
         fv('trip-need-return').checked = src.needsReturn !== undefined ? !!src.needsReturn : !!src.plannedReturnTime;
         fv('trip-planned-return').value = src.plannedReturnTime || '';
+        fv('trip-return-day').value = DAYS.includes(src.plannedReturnDay) ? src.plannedReturnDay : '';
         fv('trip-anim').value = toInt(src.animCount);
         fv('trip-kids').value = toInt(src.kidsCount);
         setFormArrival(src.time || '09:00');
@@ -2043,6 +2112,7 @@
         fv('trip-end').value = 'back';
         fv('trip-need-return').checked = true;
         fv('trip-planned-return').value = '12:00';
+        fv('trip-return-day').value = '';
         fv('trip-anim').value = 1;
         fv('trip-kids').value = 7;
         fv('trip-time').value = preset.raw || '09:00';
@@ -2051,6 +2121,7 @@
       updateLinkReturnOptions();
       unlockActivityFields(false);
       highlightActTile(fv('trip-activity').value);
+      if (isEdit && src.tripType === 'retour' && src.linkedAllerKey) fv('link-aller-select').value = src.linkedAllerKey;
       if (!isEdit && preset.linkKey) {
         fv('link-aller-select').value = preset.linkKey;
         applyLinkedAller();
@@ -2135,41 +2206,52 @@
 
     function updateLinkReturnOptions() {
       const day = fv('trip-day').value;
+      const dayIdx = DAYS.indexOf(day);
       const sel = fv('link-aller-select');
       const prevVal = sel.value;
+      const editId = fv('edit-trip-id').value;
+      const editing = editId ? state.trips.find(t => t.id === editId) : null;
+      const isMine = t => !!editing && (t.id === editing.id || (!!editing.groupKey && t.groupKey === editing.groupKey));
 
-      const validatedKeys = new Set(
-        state.trips.filter(t => t.day === day && t.tripType === 'retour' && t.linkedAllerKey).map(t => t.linkedAllerKey)
+      // Allers déjà reliés à un autre retour (toute la semaine) : ils ne sont plus proposés
+      const takenKeys = new Set(
+        state.trips.filter(t => t.tripType === 'retour' && t.linkedAllerKey && !isMine(t)).map(t => t.linkedAllerKey)
       );
 
+      // Allers du même jour ou d'un jour précédent (sortie sur plusieurs jours)
       const groups = new Map();
-      state.trips.filter(t => t.day === day && isLinkableAller(t)).forEach(t => {
+      state.trips.filter(t => isLinkableAller(t) && DAYS.indexOf(t.day) >= 0 && DAYS.indexOf(t.day) <= dayIdx).forEach(t => {
         const key = t.groupKey || t.id;
-        if (validatedKeys.has(key)) return;
+        if (takenKeys.has(key)) return;
         if (!groups.has(key)) {
-          groups.set(key, { key, activityName: t.activityName, label: t.label, time: t.time, plannedReturnTime: t.plannedReturnTime, anim: 0, kids: 0, vehCount: 0 });
+          groups.set(key, { key, day: t.day, activityName: t.activityName, label: t.label, time: t.time, plannedReturnTime: t.plannedReturnTime, anim: 0, kids: 0, vehCount: 0 });
         }
         const g = groups.get(key);
         g.anim += toInt(t.animCount);
         g.kids += toInt(t.kidsCount);
         g.vehCount += 1;
       });
+      const list = Array.from(groups.values())
+        .sort((a, b) => (a.day === day ? 0 : 1) - (b.day === day ? 0 : 1) || DAYS.indexOf(b.day) - DAYS.indexOf(a.day) || timeToMin(a.time) - timeToMin(b.time));
 
-      sel.innerHTML = `<option value="">-- Sélectionner un voyage aller --</option>` +
-        Array.from(groups.values()).map(g =>
-          `<option value="${esc(g.key)}">${esc(g.activityName)}${g.label ? ' — ' + esc(g.label) : ''} (arrivée ${esc(g.time)}${g.plannedReturnTime ? ' → retour ' + esc(g.plannedReturnTime) : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
-        ).join('');
-      if (prevVal && groups.has(prevVal)) sel.value = prevVal;
+      const ownKey = editing && editing.tripType === 'retour' ? (editing.linkedAllerKey || '') : '';
+      sel.innerHTML = `<option value="">${editing ? '-- Aucun voyage aller (détacher) --' : '-- Sélectionner un voyage aller --'}</option>` +
+        list.map(g =>
+          `<option value="${esc(g.key)}">${g.day !== day ? esc(g.day) + ' : ' : ''}${esc(g.activityName)}${g.label ? ' — ' + esc(g.label) : ''} (arrivée ${esc(g.time)}${g.plannedReturnTime ? ' → retour ' + esc(g.plannedReturnTime) : ''}) • ${g.anim} anim., ${g.kids} enf. • ${g.vehCount} véh.</option>`
+        ).join('') +
+        (ownKey && !groups.has(ownKey) ? `<option value="${esc(ownKey)}">Aller actuellement relié</option>` : '');
+      if (prevVal && (groups.has(prevVal) || prevVal === ownKey)) sel.value = prevVal;
     }
 
     function applyLinkedAller() {
       const key = fv('link-aller-select').value;
+      // En modification, on change seulement le lien : les champs du retour ne sont pas réécrits
+      if (fv('edit-trip-id').value) { updateFormPreview(); return; }
       if (!key) {
         unlockActivityFields(false);
         return;
       }
-      const day = fv('trip-day').value;
-      const allers = state.trips.filter(t => t.day === day && t.tripType === 'vers' && (t.groupKey || t.id) === key);
+      const allers = state.trips.filter(t => t.tripType === 'vers' && (t.groupKey || t.id) === key);
       if (!allers.length) return;
       const first = allers[0];
       const totalAnim = allers.reduce((acc, t) => acc + toInt(t.animCount), 0);
@@ -2274,6 +2356,8 @@
       fv('lbl-planned').textContent = endSel === 'stayReturn'
         ? 'Heure de départ du site avec le groupe'
         : 'Heure prévue du retour (facultatif — préremplit la saisie du retour)';
+      fv('return-day-wrap').classList.toggle('hidden', endSel === 'stayReturn');
+      fv('btn-save-return').classList.toggle('hidden', !!editId || !isVers || endSel === 'stayReturn' || !fv('trip-need-return').checked);
       syncDurationPills();
 
       const f = readForm();
@@ -2372,7 +2456,7 @@
       `;
     }
 
-    function saveTrip(keepOpen) {
+    function saveTrip(next) {
       const activityName = fv('trip-activity').value.trim();
       if (!activityName) { msg('Indique une activité.'); return; }
       const f = readForm();
@@ -2406,8 +2490,10 @@
       const common = {
         tripType: f.tripType, activityName, label, location, day,
         time: f.time, duration: f.duration, siteMin: f.siteMin, fromSite: f.fromSite,
-        endMode: f.endMode, needsReturn: f.needsReturn, plannedReturnTime: f.plannedReturnTime, stayOnSite: f.stayOnSite
+        endMode: f.endMode, needsReturn: f.needsReturn, plannedReturnTime: f.plannedReturnTime, plannedReturnDay: f.plannedReturnDay, stayOnSite: f.stayOnSite
       };
+      const createdIds = [];
+      let createdKey = '';
 
       if (editId) {
         const idx = state.trips.findIndex(t => t.id === editId);
@@ -2415,12 +2501,17 @@
           state.trips[idx] = {
             ...state.trips[idx], ...common,
             vehicleId: ids[0], driver: formDriverFor(ids[0]), fromSite: per[ids[0]].fromSite,
+            linkedAllerKey,
             animCount: remAnim, kidsCount: remKids,
             returnPaxCount: f.tripType === 'retour' ? totalPax : 0
           };
+          // Le lien avec l'aller vaut pour tous les véhicules du même retour
+          const gk = state.trips[idx].groupKey;
+          if (gk) state.trips.forEach(t => { if (t.groupKey === gk && t.tripType === 'retour') t.linkedAllerKey = linkedAllerKey; });
         }
       } else {
         const groupKey = 'grp_' + Date.now();
+        createdKey = groupKey;
 
         // Répartition : 1 animateur par véhicule en priorité, puis le reste
         const alloc = ids.map(id => ({ vehicleId: id, driver: formDriverFor(id), cap: toInt(getVehicle(id).capacity), anim: 0, kids: 0 }));
@@ -2435,8 +2526,10 @@
         }
 
         alloc.forEach((a, i) => {
+          const nid = 't_' + Date.now() + '_' + i;
+          createdIds.push(nid);
           state.trips.push({
-            id: 't_' + Date.now() + '_' + i,
+            id: nid,
             groupKey,
             linkedAllerKey,
             ...common,
@@ -2454,15 +2547,33 @@
 
       saveState();
       selectedDay = day;
-      if (keepOpen && !editId) {
+      const returnDay = f.plannedReturnDay || day;
+      const openReturn = () => openTripModal('', { type: 'retour', day: returnDay, linkKey: createdKey });
+      if (!editId && next === 'retour') {
+        // Enchaîne directement sur le retour de ce groupe
+        openReturn();
+        fv('trip-modal').querySelector('.modal').scrollTop = 0;
+      } else if (!editId && next) {
         // Trajet suivant : même jour, heure proposée = fin du trajet qui vient d'être saisi
         openTripModal('', { day, raw: sched.returnCenter });
         fv('trip-modal').querySelector('.modal').scrollTop = 0;
-        msg('Trajet enregistré.');
       } else {
         closeTripModal();
       }
       renderAll();
+      if (!editId) {
+        // Validation par erreur : annulation possible pendant quelques secondes
+        const acts = [];
+        if (f.tripType === 'vers' && f.needsReturn && next !== 'retour') acts.push({ label: '↩️ Saisir le retour', fn: openReturn });
+        acts.push({ label: 'Annuler', fn: () => {
+          state.trips = state.trips.filter(t => !createdIds.includes(t.id));
+          saveState();
+          closeTripModal();
+          renderAll();
+          msg('Trajet annulé.');
+        } });
+        toastActions(`Trajet enregistré (${createdIds.length} véhicule${createdIds.length > 1 ? 's' : ''}).`, acts, 12000);
+      }
     }
 
     function deleteTrip(tripId) {
@@ -2490,7 +2601,7 @@
     function createReturnFor(tripId) {
       const t = state.trips.find(x => x.id === tripId);
       if (!t) return;
-      openTripModal('', { type: 'retour', day: t.day, linkKey: t.groupKey || t.id });
+      openTripModal('', { type: 'retour', day: DAYS.includes(t.plannedReturnDay) ? t.plannedReturnDay : t.day, linkKey: t.groupKey || t.id });
     }
 
     function renderSettings() {
@@ -2690,6 +2801,59 @@
       a.click();
       showCsvFeedback('Planning téléchargé.');
     }
+
+    /* Planning de la semaine, une page par conducteur. S'enregistre en PDF depuis la fenêtre d'impression. */
+    function printWeekByDriver() {
+      const allowed = isDir() ? null : new Set(driverFleet().map(v => v.id));
+      const trips = state.trips.filter(t => DAYS.includes(t.day) && (!allowed || allowed.has(t.vehicleId)));
+      if (!trips.length) { msg('Aucun trajet à imprimer.'); return; }
+      const byDriver = new Map();
+      trips.forEach(t => {
+        const name = String(t.driver || '').trim() || 'Conducteur non précisé';
+        const k = name.toLowerCase();
+        if (!byDriver.has(k)) byDriver.set(k, { name, trips: [] });
+        byDriver.get(k).trips.push(t);
+      });
+      const today = new Date().toLocaleDateString('fr-FR');
+      const pages = Array.from(byDriver.values()).sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(d => {
+        const rows = DAYS.map(day => {
+          const list = d.trips.filter(t => t.day === day).sort((a, b) => calcTripSchedule(a).startMin - calcTripSchedule(b).startMin);
+          if (!list.length) return '';
+          return `<tr class="pd"><td colspan="8">${day}</td></tr>` + list.map(t => {
+            const s = calcTripSchedule(t);
+            const isVers = t.tripType === 'vers';
+            const notes = [];
+            if (s.fromSite) notes.push(isVers ? 'départ hors centre' : 'véhicule déjà sur place');
+            if (s.mode === 'stayReturn') notes.push('attend sur place');
+            return `<tr>
+              <td>${s.departCenter}</td>
+              <td>${s.arriveSite}</td>
+              <td>${s.endsAtCentre ? s.departActivity : '—'}</td>
+              <td>${s.endsAtCentre ? s.returnCenter : 'reste sur place'}</td>
+              <td><strong>${isVers ? 'Aller' : 'Retour'}</strong> — ${esc(t.activityName)}${t.label ? ' (' + esc(t.label) + ')' : ''}${notes.length ? '<br><em>' + notes.join(', ') + '</em>' : ''}</td>
+              <td>${esc(t.location || '')}</td>
+              <td>${esc(getVehicle(t.vehicleId).name)}</td>
+              <td>${esc(tripPaxText(t))}</td>
+            </tr>`;
+          }).join('');
+        }).join('');
+        return `<section class="print-page">
+          <h2>Planning de la semaine — ${esc(d.name)}</h2>
+          <div class="ps">SLV-JALT-PALADRU • Transports • édité le ${today}</div>
+          <table>
+            <thead><tr><th>Départ</th><th>Sur place</th><th>Départ du site</th><th>Retour centre</th><th>Trajet</th><th>Lieu</th><th>Véhicule</th><th>Passagers</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </section>`;
+      });
+      document.getElementById('print-area').innerHTML = pages.join('');
+      document.body.classList.add('printing');
+      window.print();
+    }
+    window.addEventListener('afterprint', () => {
+      document.body.classList.remove('printing');
+      document.getElementById('print-area').innerHTML = '';
+    });
 
     /* Prénoms par groupe (direction) */
     function addRosterName() {
